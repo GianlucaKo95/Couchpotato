@@ -304,3 +304,5 @@ body.playing .toast { z-index: 60; }
 .b-next { color: #C3D6D7; font-size: 26px; }
 .b-hints { display: flex; flex-direction: column; color: #C3D6D7; font-size: 22px; text-align: right; }
 .b-hints span { margin-top: 6px; }
+/* household code: big enough to read from the sofa and type on the next device */
+.hh-code { font-size: 44px; font-weight: 600; letter-spacing: 4px; color: #F4F1EC; margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
