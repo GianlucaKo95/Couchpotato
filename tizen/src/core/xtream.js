@@ -25,7 +25,7 @@ export function loginFromLink(input) {
   try { u = new URL(withScheme); } catch (e) { return null; }
   if (!u.hostname) return null;
   const root = `${u.protocol}//${u.host}`;
-  const user = (u.searchParams.get('username') || '').trim(), pass = (u.searchParams.get('password') || '').trim();
+  const user = queryParam(u.search, 'username').trim(), pass = queryParam(u.search, 'password').trim();
   if (user && pass) return { server: normalizeServer(withScheme.split('?')[0]), user, password: pass };
   const seg = u.pathname.split('/').filter(Boolean);
   if (seg.length >= 3 && ['playlist', 'get', 'live', 'movie', 'series', 'timeshift'].includes(seg[0].toLowerCase())) {
@@ -34,6 +34,15 @@ export function loginFromLink(input) {
   if (seg.length >= 3 && /^\d+$/.test(seg[2].split('.')[0])) return { server: root, user: decodeURIComponent(seg[0]), password: decodeURIComponent(seg[1]) };
   return null;
 }
+
+/** One value from a "?a=1&b=2" string (URLSearchParams is missing on 2017 TVs). */
+export function queryParam(search, name) {
+  const m = new RegExp('[?&]' + name + '=([^&#]*)').exec(search || '');
+  if (!m) return '';
+  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return m[1]; }
+}
+
+const query = (o) => Object.keys(o).map((k) => encodeURIComponent(k) + '=' + encodeURIComponent(o[k])).join('&');
 
 export const str = (v) => {
   if (typeof v === 'string') { const t = v.trim(); return t ? t : null; }
@@ -49,10 +58,10 @@ export class XtreamClient {
   }
 
   api(action, extra = {}) {
-    const q = new URLSearchParams({ username: this.login.user, password: this.login.password });
-    if (action) q.set('action', action);
-    for (const k of Object.keys(extra)) q.set(k, extra[k]);
-    return `${this.base}/player_api.php?${q}`;
+    const q = { username: this.login.user, password: this.login.password };
+    if (action) q.action = action;
+    for (const k of Object.keys(extra)) q[k] = extra[k];
+    return `${this.base}/player_api.php?${query(q)}`;
   }
 
   async get(url, timeout = 45000) {

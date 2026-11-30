@@ -1,4 +1,4 @@
-// Builds the Samsung TV app: bundles the code for old TV browsers (Chromium 56, 2018 models),
+// Builds the Samsung TV app: bundles the code for old TV browsers (down to Chromium 47, 2017 models / Tizen 3.0),
 // copies pictures and fonts and packs everything into dist/couchpotato.wgt.
 import { build } from 'esbuild';
 import { mkdirSync, rmSync, cpSync, readFileSync, writeFileSync, readdirSync, statSync, existsSync } from 'node:fs';
@@ -28,8 +28,32 @@ await build({
   legalComments: 'none',
 });
 
+// Tizen 3.0 (2017 TVs) runs Chromium 47: no async/await, destructuring, default parameters,
+// object spread … esbuild cannot rewrite all of that, Babel can (to generators, which 47 has).
+// "use strict" lets let/const and classes run there.
+{
+  const babel = await import('@babel/core');
+  const src = readFileSync(join(out, 'app.js'), 'utf8');
+  const res = await babel.transformAsync(src, {
+    babelrc: false, configFile: false, sourceType: 'script', compact: true, comments: false,
+    presets: [['@babel/preset-env', { targets: { chrome: '47' }, modules: false }]],
+  });
+  const min = await (await import('esbuild')).transform(res.code, { minify: true, target: 'es2015' });
+  writeFileSync(join(out, 'app.js'), '"use strict";' + min.code);
+}
+
 cpSync('static/index.html', join(out, 'index.html'));
-cpSync('static/style.css', join(out, 'style.css'));
+// CSS variables only exist from Chromium 49: put the values in place (all defined once in :root)
+{
+  const css = readFileSync('static/style.css', 'utf8');
+  const root = css.match(/:root\s*\{([^}]*)\}/);
+  const vars = {};
+  for (const m of (root ? root[1] : '').matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) vars[m[1]] = m[2].trim();
+  let flat = css.replace(/:root\s*\{[^}]*\}/, '');
+  for (let i = 0; i < 3; i++) flat = flat.replace(/var\((--[\w-]+)(?:\s*,\s*([^)]+))?\)/g, (all, name, fallback) => vars[name] ?? fallback ?? all);
+  if (/var\(--/.test(flat)) throw new Error('style.css: unresolved CSS variable');
+  writeFileSync(join(out, 'style.css'), flat);
+}
 const buildNo = Number(version.split('.').pop()) || 0;
 writeFileSync(join(out, 'boot.js'), readFileSync('static/boot.js', 'utf8').replace('__BUILD__', String(buildNo)));
 cpSync('static/icon.png', join(out, 'icon.png'));
