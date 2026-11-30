@@ -76,6 +76,7 @@ export class Model {
   constructor() {
     this.data = new HouseholdData();
     this.household = new HouseholdSync(this.data);
+    this.household.loginSource = () => this.login;   // shared with the household only if switched on
     this.catalogStore = new CatalogStore();
     this.titles = new TitleStore();
     this.epg = new EpgStore();
@@ -195,9 +196,23 @@ export class Model {
       const share = await this.household.sync();
       if (share && !loginValid(this.login) && !quiet) this.pendingIptv = share;
       this.emit();
+      return null;
     } catch (e) {
       if (!quiet) { this.status = e.message; this.emit(); }
+      return e.message || String(e);
     }
+  }
+
+  async createHousehold(onProgress) {
+    const code = await this.household.create(onProgress);
+    this.emit();
+    return code;
+  }
+
+  async renewHousehold(onProgress) {
+    const code = await this.household.renew(onProgress);
+    this.emit();
+    return code;
   }
 
   syncSoon() {

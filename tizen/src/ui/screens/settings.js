@@ -134,24 +134,43 @@ export class SettingsScreen {
     if (!HouseholdSync.configured) return section('Haushalt', h('p.muted', null, 'Der Abgleich ist in dieser Version nicht eingerichtet.'));
     if (hs.linked) {
       return section('Haushalt',
-        h('p', null, `Verbunden mit Haushalt ${hs.code || ''}.`),
-        h('p.muted', null, `Profile, Weiterschauen, Meine Liste, Favoriten und „Für dich“ werden Ende-zu-Ende-verschlüsselt mit deinen anderen Fernsehern und dem iPhone abgeglichen. Zuletzt: ${when(hs.lastSync)}.`),
-        action('Jetzt abgleichen', async () => { await model.syncNow(false); app.toast('Abgeglichen'); }, { fid: 'syncnow' }),
+        h('p.muted', null, 'Haushalts-Code – auf weiteren Fernsehern und dem iPhone eingeben:'),
+        h('p.hh-code', null, hs.code || '–'),
+        h('p.muted', null, `Profile, Weiterschauen, Meine Liste, Favoriten und „Für dich“ werden Ende-zu-Ende-verschlüsselt abgeglichen. Zuletzt: ${when(hs.lastSync)}.`),
+        action('Jetzt abgleichen', async () => {
+          app.toast('Gleiche ab …', 30000);
+          const err = await model.syncNow(false);
+          app.toast(err || 'Abgeglichen', err ? 6000 : 2500);
+        }, { fid: 'syncnow' }),
+        hs.isMain ? toggle('IPTV-Zugang im Haushalt teilen', hs.shareIptv, (v) => { hs.shareIptv = v; app.refresh(); model.syncNow(true); },
+          { fid: 'share', sub: 'Neue Geräte können deinen Zugang dann übernehmen – verschlüsselt, der Server sieht ihn nicht.' }) : null,
         field('Name dieses Fernsehers', local.get('device.name') || model.deviceName, { fid: 'devname', onsubmit: (v) => { local.set('device.name', v.trim()); app.toast('Gespeichert'); } }),
-        action('Haushalt verlassen', async () => {
-          if (await app.confirm('Haushalt verlassen?', 'Nur dieser Fernseher verlässt den Haushalt; die anderen Geräte behalten alles.', 'Verlassen')) model.leaveHousehold();
+        hs.isMain ? action('Neuen Code erzeugen', async () => {
+          if (!(await app.confirm('Neuen Code erzeugen?', 'Alle anderen Geräte müssen danach den neuen Code eingeben.', 'Erzeugen'))) return;
+          app.toast('Erzeuge Code … (kann auf älteren Fernsehern bis zu einer Minute dauern)', 90000);
+          try { const c = await model.renewHousehold(); app.toast('Neuer Code: ' + c, 6000); app.refresh(); } catch (e) { app.toast(e.message, 6000); }
+        }, { fid: 'renew' }) : null,
+        action(hs.isMain ? 'Haushalt löschen' : 'Haushalt verlassen', async () => {
+          const ok = hs.isMain
+            ? await app.confirm('Haushalt löschen?', 'Die Daten in der Cloud werden gelöscht. Die anderen Geräte behalten ihren Stand, gleichen aber nicht mehr ab.', 'Löschen')
+            : await app.confirm('Haushalt verlassen?', 'Nur dieser Fernseher verlässt den Haushalt; die anderen Geräte behalten alles.', 'Verlassen');
+          if (ok) model.leaveHousehold();
         }, { fid: 'leave', danger: true }));
     }
     let code = '';
-    return section('Haushalt beitreten',
-      h('p.muted', null, 'Den Haushalts-Code findest du am Couchpotato-Fernseher unter Einstellungen → Haushalt (10 Zeichen). ' +
-        'Danach teilen sich dieser Fernseher, deine Fire TVs und das iPhone Profile, Weiterschauen und Favoriten.'),
+    return section('Haushalt',
+      h('p.muted', null, 'Ein Haushalt verbindet deine Fernseher, Fire TVs und das iPhone: Profile, Weiterschauen und Favoriten sind überall gleich.'),
+      action('Neuen Haushalt anlegen', async () => {
+        app.toast('Lege Haushalt an … (kann auf älteren Fernsehern bis zu einer Minute dauern)', 90000);
+        try { const c = await model.createHousehold(); app.toast('Haushalt angelegt – Code ' + c, 6000); app.refresh(); } catch (e) { app.toast(e.message, 6000); }
+      }, { fid: 'create' }),
+      h('p.muted', null, 'Schon einen Haushalt? Code vom anderen Gerät eingeben (Einstellungen → Haushalt, 10 Zeichen):'),
       field('Haushalts-Code', '', { fid: 'code', placeholder: 'XXXXX-XXXXX', onchange: (v) => { code = v; }, onsubmit: (v) => { code = v; } }),
       h('div.buttons', { dataset: { row: 'hhb' } }, h('button.btn.primary.focusable', { dataset: { fid: 'join' }, onclick: () => this.join(code) }, 'Beitreten')));
   }
 
   async join(code) {
-    app.toast('Verbinde … (kann auf älteren Fernsehern bis zu einer Minute dauern)', 60000);
+    app.toast('Verbinde … (kann auf älteren Fernsehern bis zu einer Minute dauern)', 90000);
     try {
       const share = await model.join(code);
       app.toast('Verbunden mit dem Haushalt');

@@ -117,6 +117,71 @@ export class HouseholdSync {
   }
 
   get linked() { return !!this.keys; }
+  /** This TV created the household: it can renew the code and share its IPTV login. */
+  get isMain() { return !!local.get('household.main', false); }
+  get shareIptv() { return !!local.get('household.share', false); }
+  set shareIptv(v) { local.set('household.share', !!v); }
+
+  /** The main TV puts its IPTV login into the encrypted data only while sharing is on. */
+  withIptv(snap, remoteIptv) {
+    const out = Object.assign({}, snap);
+    delete out.iptv;
+    let iptv = remoteIptv || null;
+    if (this.isMain) {
+      const l = this.loginSource ? this.loginSource() : null;
+      iptv = this.shareIptv && l && l.server && l.user && l.password ? { url: l.server, user: l.user, pass: l.password } : null;
+    }
+    if (iptv) out.iptv = iptv;
+    return out;
+  }
+
+  /** This TV starts a new household and becomes its main device. Returns the code for the other devices. */
+  async create(onProgress) {
+    if (!HouseholdSync.configured) throw new SyncError('Der Abgleich ist in dieser Version nicht eingerichtet.');
+    if (this.linked) throw new SyncError('Dieser Fernseher ist schon in einem Haushalt.');
+    this.busy = true;
+    try {
+      const code = newCode();
+      const keys = await cc.deriveKeys(code, onProgress);
+      local.set('household.main', true);
+      const snap = this.withIptv(this.data.snapshot, null);
+      await call('create', { auth: cc.authHex(keys), blob: await cc.seal(keys, JSON.stringify(snap)) });
+      this.keys = keys;
+      local.set('household.keys', { auth: cc.hex(keys.auth), enc: cc.hex(keys.enc) });
+      local.set('household.code', code);
+      saveBaseline(snap);
+      this.lastSync = Date.now();
+      local.set('household.at', this.lastSync);
+      return cc.displayCode(code);
+    } catch (e) {
+      if (!this.keys) local.remove('household.main');
+      throw e;
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Main TV: new code and keys – every other device has to enter the new code. */
+  async renew(onProgress) {
+    if (!this.isMain || !this.keys) throw new SyncError('Nur der Fernseher, der den Haushalt angelegt hat, kann den Code erneuern.');
+    await this.sync();
+    this.busy = true;
+    try {
+      const old = this.keys;
+      const code = newCode();
+      const keys = await cc.deriveKeys(code, onProgress);
+      const snap = this.withIptv(this.data.snapshot, null);
+      await call('create', { auth: cc.authHex(keys), blob: await cc.seal(keys, JSON.stringify(snap)) });
+      try { await call('delete', { auth: cc.authHex(old) }); } catch (e) { /* the old one expires anyway */ }
+      this.keys = keys;
+      local.set('household.keys', { auth: cc.hex(keys.auth), enc: cc.hex(keys.enc) });
+      local.set('household.code', code);
+      saveBaseline(snap);
+      return cc.displayCode(code);
+    } finally {
+      this.busy = false;
+    }
+  }
   static get configured() { return !!(CONFIG.supabaseUrl && CONFIG.supabaseKey); }
   get code() { const c = local.get('household.code'); return c ? cc.displayCode(c) : null; }
 
@@ -140,6 +205,7 @@ export class HouseholdSync {
       this.keys = keys;
       local.set('household.keys', { auth: cc.hex(keys.auth), enc: cc.hex(keys.enc) });
       local.set('household.code', code);
+      local.remove('household.main');
       this.data.replace(remote);
       saveBaseline(remote);
       this.lastSync = Date.now();
@@ -169,8 +235,8 @@ export class HouseholdSync {
         if (!remote) throw new SyncError('Die Haushaltsdaten lassen sich nicht entschlüsseln.');
         const prefs = baseline ? merge(baseline, localSnap, remote).preferences : filesOf(remote);
         // everything else (the IPTV login of the main TV, newer fields) is passed through as it is
-        const merged = Object.assign({}, remote, { preferences: prefs });
-        if (canonical(prefs) !== canonical(filesOf(remote))) {
+        const merged = this.withIptv(Object.assign({}, remote, { preferences: prefs }), remote.iptv);
+        if (canonical(prefs) !== canonical(filesOf(remote)) || canonical(merged.iptv || null) !== canonical(remote.iptv || null)) {
           const sealed = await cc.seal(keys, JSON.stringify(merged));
           try {
             await call('push', { auth: cc.authHex(keys), blob: sealed, base_version: Number(res.version || 0) });
@@ -192,7 +258,9 @@ export class HouseholdSync {
   }
 
   leave() {
-    for (const k of ['household.keys', 'household.code', 'household.base', 'household.at']) local.remove(k);
+    // the main TV also deletes the household in the cloud (like the Fire TV)
+    if (this.isMain && this.keys) call('delete', { auth: cc.authHex(this.keys) }).catch(() => {});
+    for (const k of ['household.keys', 'household.code', 'household.base', 'household.at', 'household.main', 'household.share']) local.remove(k);
     this.keys = null;
     this.lastSync = 0;
     this.data.clear();
@@ -217,21 +285,42 @@ function iptvOf(snap) {
   return { server: o.url, user: o.user, password: o.pass };
 }
 
+/** POST to the sync function. XMLHttpRequest with a timeout: fetch can hang for ever on Samsung TVs. */
+function post(url, headers, body, timeout) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url, true);
+    x.timeout = timeout;
+    for (const k of Object.keys(headers)) x.setRequestHeader(k, headers[k]);
+    x.onload = () => resolve({ status: x.status, text: x.responseText });
+    x.onerror = () => reject(new Error('network'));
+    x.ontimeout = () => reject(new Error('timeout'));
+    x.send(body);
+  });
+}
+
 async function call(action, extra) {
   const body = Object.assign({}, extra, { action, v: 3 });
   let res;
   try {
-    res = await fetch(CONFIG.supabaseUrl + '/functions/v1/couchpotato-sync', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey, Authorization: 'Bearer ' + CONFIG.supabaseKey },
-      body: JSON.stringify(body),
-    });
+    res = await post(CONFIG.supabaseUrl + '/functions/v1/couchpotato-sync',
+      { 'Content-Type': 'application/json', apikey: CONFIG.supabaseKey, Authorization: 'Bearer ' + CONFIG.supabaseKey },
+      JSON.stringify(body), 30000);
   } catch (e) {
     throw new SyncError('Keine Verbindung zum Abgleich – Internet prüfen.');
   }
-  if (res.ok) return res.json().catch(() => ({}));
+  if (res.status >= 200 && res.status < 300) { try { return JSON.parse(res.text); } catch (e) { return {}; } }
   if (res.status === 426) throw new SyncError('Bitte Couchpotato aktualisieren – der Haushalt nutzt ein neueres Format.');
   const err = new SyncError(`Der Abgleich antwortet mit Fehler ${res.status}.`);
   err.status = res.status;
   throw err;
+}
+
+const ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // no I, L, O, U – nothing to mix up
+/** 10 × 5 bits of chance; with the slow key derivation far beyond guessing (same as the Fire TV). */
+function newCode() {
+  const r = cc.randomBytes(cc.CODE_LENGTH);
+  let c = '';
+  for (let i = 0; i < r.length; i++) c += ALPHABET[r[i] & 31];
+  return c;
 }
