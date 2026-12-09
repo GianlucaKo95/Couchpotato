@@ -284,7 +284,10 @@ class PlayerActivity : Activity() {
         HausgeistLink.sleepTimerEnded { off ->
             if (off != null) de.koeven.couchpotato.ui.Notice.show("Gute Nacht – Beamer wird ausgeschaltet", long = true)
         }
+        val app = applicationContext
         goToSleep("Sleep-Timer: Gute Nacht")
+        // the device itself into standby (smart projector: off) – a moment later, after the player closed
+        if (DeviceSleep.enabled(app)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ DeviceSleep.sleep(app) }, 1_500L)
     }
 
     private fun goToSleep(message: String) {

@@ -172,3 +172,37 @@ internal fun AboutSection(state: HomeState) {
 // =====================================================================================
 // Building blocks
 // =====================================================================================
+
+/** Sleep timer → standby of the whole device (on a smart projector: switches it off). */
+@Composable
+internal fun DeviceSleepSection() {
+    val context = LocalContext.current
+    var on by remember { mutableStateOf(de.koeven.couchpotato.player.DeviceSleep.enabled(context)) }
+    var note by remember { mutableStateOf<String?>(null) }
+    // after the system dialog: read again whether it was allowed
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) on = de.koeven.couchpotato.player.DeviceSleep.enabled(context)
+        }
+        owner.lifecycle.addObserver(obs)
+        onDispose { owner.lifecycle.removeObserver(obs) }
+    }
+    SectionTitle("Sleep-Timer", "Was passiert, wenn der Sleep-Timer im Player abläuft")
+    SettingRow(
+        title = "Gerät in den Ruhezustand schalten",
+        description = note ?: if (on) "An: Beamer bzw. Fernseher geht danach aus (Standby)"
+            else "Aus: nur die Wiedergabe stoppt. Zum Einschalten fragt das System einmal nach der Erlaubnis „Bildschirm sperren“.",
+        value = if (on) "an" else "aus",
+    ) {
+        if (on) {
+            de.koeven.couchpotato.player.DeviceSleep.disable(context)
+            on = false
+        } else {
+            val activity = context as? android.app.Activity
+            if (activity == null || !de.koeven.couchpotato.player.DeviceSleep.request(activity)) {
+                note = "Dieses Gerät erlaubt das leider nicht – dann stoppt nur die Wiedergabe."
+            }
+        }
+    }
+}
