@@ -88,6 +88,8 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+    // sleep timer → real standby on smart projectors: "presses" the power key through the device's own ADB
+    implementation("dev.mobile:dadb:1.2.10")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
