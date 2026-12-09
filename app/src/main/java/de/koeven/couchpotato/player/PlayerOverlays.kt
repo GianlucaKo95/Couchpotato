@@ -19,6 +19,8 @@ import de.koeven.couchpotato.player.PlayerStyle.TEXT
  * The player's own overlays: notices in Couchpotato's style, the label top right
  * ("⏪ −1:30 · ☾ 30 Min."), the "≡ Menü" hint and the ≡ menu (last channel, live, sleep timer).
  */
+private const val LABEL_MS = 5_000L   // how long the corner label stays after it changes
+
 internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) {
     private val notice: TextView
     private val label: TextView
@@ -71,6 +73,8 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
         ).apply { setMargins(0, 0, a.dp(48), 0) })
         a.playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { v ->
             menuHint.visibility = if (v == View.VISIBLE && menu.visibility != View.VISIBLE) View.VISIBLE else View.GONE
+            controlsVisible = v == View.VISIBLE
+            updateLabel()
         })
     }
 
@@ -81,14 +85,30 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
         a.handler.postDelayed(hideNotice, 2_600L)
     }
 
+    private var controlsVisible = false
+    private var labelKey = ""
+    private var labelSince = 0L
+    private var lastBehind = 0L
+
+    /**
+     * "−0:13 hinter live" / sleep timer in the corner: shown when it starts or changes (rewinding
+     * again, timer set), for a few seconds, and whenever the controls are up – not for the whole film.
+     */
     fun updateLabel() {
         val behind = if (a.isLive) a.live.behindMs() else 0L
+        val sleep = a.sleep.label()
         val parts = listOfNotNull(
             if (behind > 10_000L) "−${LiveSession.fmt(behind)} hinter live" else null,
-            a.sleep.label()?.let { "Sleep-Timer $it" },
+            sleep?.let { "Sleep-Timer $it" },
         )
         label.text = parts.joinToString("   ·   ")
-        label.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+        val now = android.os.SystemClock.elapsedRealtime()
+        val key = "${behind > 10_000L}|$sleep"
+        // a jump of more than 10 s (rewound or back towards live) counts as a change too
+        if (key != labelKey || kotlin.math.abs(behind - lastBehind) > 10_000L) { labelKey = key; labelSince = now }
+        lastBehind = behind
+        val show = parts.isNotEmpty() && (now - labelSince < LABEL_MS || controlsVisible || menu.visibility == View.VISIBLE)
+        label.visibility = if (show) View.VISIBLE else View.GONE
     }
 
     fun refreshMenu() {
