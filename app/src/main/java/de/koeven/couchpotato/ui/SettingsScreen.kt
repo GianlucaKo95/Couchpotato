@@ -107,12 +107,26 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
     val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     val navFocus = remember { FocusRequester() }
     var contentHasFocus by remember { mutableStateOf(false) }
+    // When the focused row disappears (a sub-page opens or closes, a button gets disabled while
+    // busy, a block is swapped), Compose drops the focus and the next press lands in the top bar.
+    // Then put it back into the settings – unless the user moved it away with the arrows or Back.
+    var lastNavKey by remember { mutableStateOf(0L) }
+    var refocus by remember { mutableStateOf(0) }
     // Back inside a section: to that section in the list on the left, not out of the settings
     androidx.activity.compose.BackHandler(enabled = contentHasFocus) { runCatching { navFocus.requestFocus() } }
 
     LaunchedEffect(Unit) {
         delay(150)
         runCatching { navFocus.requestFocus() }
+    }
+
+    LaunchedEffect(refocus) {
+        if (refocus == 0) return@LaunchedEffect
+        delay(150)                           // a sub-page's own first row may take it first
+        if (contentHasFocus) return@LaunchedEffect
+        runCatching { navFocus.requestFocus() }
+        delay(60)
+        focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
     }
 
     LaunchedEffect(jumpToContent, section) {
@@ -131,7 +145,10 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
             background = CpColors.Background,
         )
     ) {
-        Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
+            if (e.key in NAV_KEYS) lastNavKey = android.os.SystemClock.uptimeMillis()
+            false
+        }) {
             TopBar(active = NavTab.None, showContentTabs = state.configured, activeIcon = "settings")
             Spacer(Modifier.height(22.dp))
             Row(
@@ -183,7 +200,11 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
                 ) {
                 Column(
                     Modifier
-                        .onFocusChanged { contentHasFocus = it.hasFocus }
+                        .onFocusChanged {
+                            val lost = contentHasFocus && !it.hasFocus
+                            contentHasFocus = it.hasFocus
+                            if (lost && android.os.SystemClock.uptimeMillis() - lastNavKey > 400) refocus++
+                        }
                         .weight(1f)
                         .verticalScroll(rememberScrollState())
                         .padding(bottom = 40.dp, end = 6.dp),
@@ -234,3 +255,10 @@ private val MinimalScroll = object : androidx.compose.foundation.gestures.BringI
         else -> offset + size - containerSize
     }
 }
+
+/** Keys that move the focus on purpose (then it may leave the settings content). */
+private val NAV_KEYS = setOf(
+    androidx.compose.ui.input.key.Key.DirectionUp, androidx.compose.ui.input.key.Key.DirectionDown,
+    androidx.compose.ui.input.key.Key.DirectionLeft, androidx.compose.ui.input.key.Key.DirectionRight,
+    androidx.compose.ui.input.key.Key.Back, androidx.compose.ui.input.key.Key.Escape,
+)

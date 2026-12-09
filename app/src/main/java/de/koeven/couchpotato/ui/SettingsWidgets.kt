@@ -128,8 +128,15 @@ internal fun SettingRow(
     value: String,
     description: String? = null,
     onStep: ((Int) -> Unit)? = null,     // ◀ ▶ change the value directly (like a TV menu)
+    autoFocus: Boolean = false,          // takes the focus when it appears (first row of a sub-page, row you came back to)
     onClick: () -> Unit,
 ) {
+    val requester = remember { FocusRequester() }
+    if (autoFocus) LaunchedEffect(Unit) {
+        // the row that had the focus is gone with the old page: without this the focus falls back to the top bar
+        kotlinx.coroutines.delay(60)
+        runCatching { requester.requestFocus() }
+    }
     val supporting: (@Composable () -> Unit)? = if (description != null) {
         { Text(description, style = MaterialTheme.typography.bodyMedium, color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f)) }
     } else null
@@ -171,7 +178,7 @@ internal fun SettingRow(
                 if (onStep != null) Icon(painterResource(de.koeven.couchpotato.R.drawable.ic_pl_shift_right), null, tint = c.copy(alpha = 0.6f), modifier = Modifier.size(18.dp))
             }
         },
-        modifier = Modifier.fillMaxWidth().then(stepKeys),
+        modifier = Modifier.fillMaxWidth().focusRequester(requester).then(stepKeys),
     )
 }
 

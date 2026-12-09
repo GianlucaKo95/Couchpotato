@@ -71,6 +71,8 @@ internal fun ProfilesSection(vm: HomeViewModel, state: HomeState) {
     var editingId by remember { mutableStateOf<String?>(null) }
     var showSetPin by remember { mutableStateOf(false) }
     var kidList by remember { mutableStateOf<String?>(null) }   // "cats" / "apps"
+    // where the focus goes when you come back from a sub-page (the row that opened it)
+    var returnTo by remember { mutableStateOf<String?>(null) }
 
     if (showSetPin) {
         SetPinDialog(onDismiss = { showSetPin = false }) { pin ->
@@ -88,7 +90,7 @@ internal fun ProfilesSection(vm: HomeViewModel, state: HomeState) {
     state.profiles.firstOrNull { it.id == editingId }?.let { p ->
         androidx.activity.compose.BackHandler { editingId = null }
         SectionTitle(p.name.ifBlank { "Neues Profil" }, if (p.kid) "Kinderprofil · bis FSK ${p.maxFsk}" else "Profil für Erwachsene")
-        SettingRow(title = "Zurück zu allen Profilen", value = "") { editingId = null }
+        SettingRow(title = "Zurück zu allen Profilen", value = "", autoFocus = true) { editingId = null }
         run {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 TextFieldButton(
@@ -173,13 +175,16 @@ internal fun ProfilesSection(vm: HomeViewModel, state: HomeState) {
         SettingRow(
             title = p.name + if (p.id == state.profile.id) "  · aktiv" else "",
             value = if (p.kid) "Kinder · FSK ${p.maxFsk}" else "Erwachsen",
-        ) { editingId = p.id }
+            autoFocus = returnTo == "p:" + p.id,
+        ) { editingId = p.id; returnTo = "p:" + p.id }
     }
     SettingRow(title = "Neues Profil", value = "Anlegen") {
         editingId = vm.profiles.add("", kid = false).id
+        returnTo = "p:$editingId"
     }
     SettingRow(title = "Neues Kinderprofil", value = "Anlegen") {
         editingId = vm.profiles.add("", kid = true).id
+        returnTo = "p:$editingId"
         if (!state.hasPin) showSetPin = true
     }
 
@@ -201,11 +206,13 @@ internal fun ProfilesSection(vm: HomeViewModel, state: HomeState) {
         title = "Kategorien für Kinder",
         description = "Nur diese Kategorien sehen Kinderprofile – in Mediathek, Suche, Reihen und Live-TV",
         value = "${state.kidCategories.size} freigegeben",
-    ) { kidList = "cats" }
+        autoFocus = returnTo == "cats",
+    ) { kidList = "cats"; returnTo = "cats" }
     SettingRow(
         title = "Apps für Kinder",
         value = "${state.kidApps.size} freigegeben",
-    ) { kidList = "apps" }
+        autoFocus = returnTo == "apps",
+    ) { kidList = "apps"; returnTo = "apps" }
     Hint(
         "Vor dem Abspielen prüft Couchpotato die FSK über TMDB. Ist sie unbekannt oder höher als erlaubt, " +
             "bleibt der Titel gesperrt – mit der Eltern-PIN lässt er sich einzeln freigeben."
@@ -215,7 +222,8 @@ internal fun ProfilesSection(vm: HomeViewModel, state: HomeState) {
 @Composable
 internal fun KidCategories(vm: HomeViewModel, state: HomeState, onBack: () -> Unit) {
     SectionTitle("Kategorien für Kinder", "OK schaltet eine Kategorie frei oder sperrt sie.")
-    SettingRow(title = "Zurück", value = "${state.kidCategories.size} freigegeben") { onBack() }
+    androidx.activity.compose.BackHandler { onBack() }
+    SettingRow(title = "Zurück", value = "${state.kidCategories.size} freigegeben", autoFocus = true) { onBack() }
     for ((kind, label) in listOf(
         SearchEntry.KIND_MOVIE to "Filme",
         SearchEntry.KIND_SERIES to "Serien",
@@ -237,7 +245,8 @@ internal fun KidCategories(vm: HomeViewModel, state: HomeState, onBack: () -> Un
 @Composable
 internal fun KidApps(vm: HomeViewModel, state: HomeState, onBack: () -> Unit) {
     SectionTitle("Apps für Kinder", "Nur diese Apps erscheinen in Kinderprofilen.")
-    SettingRow(title = "Zurück", value = "${state.kidApps.size} freigegeben") { onBack() }
+    androidx.activity.compose.BackHandler { onBack() }
+    SettingRow(title = "Zurück", value = "${state.kidApps.size} freigegeben", autoFocus = true) { onBack() }
     state.allApps.forEach { a ->
         val allowed = a.packageName in state.kidApps
         SettingRow(title = a.label, value = if (allowed) "✓ frei" else "gesperrt") {
