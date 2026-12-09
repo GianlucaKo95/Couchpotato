@@ -96,7 +96,8 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
      */
     fun updateLabel() {
         val behind = if (a.isLive) a.live.behindMs() else 0L
-        val sleep = a.sleep.label()
+        // the player's own timer, otherwise the device-wide one (set in Settings)
+        val sleep = a.sleep.label() ?: GlobalSleep.minutesLeft(a)?.let { "$it Min." }
         val parts = listOfNotNull(
             if (behind > 10_000L) "−${LiveSession.fmt(behind)} hinter live" else null,
             sleep?.let { "Sleep-Timer $it" },

@@ -84,6 +84,8 @@
             </intent-filter>
         </service>
         <receiver android:name=".data.UpdateResultReceiver" android:exported="false" />
+        <!-- global sleep timer: presses the power button at the set time, whatever app runs -->
+        <receiver android:name=".player.SleepAlarm" android:exported="false" />
         <!-- hands the downloaded update to Fire TV's installer (same way as the Downloader app) -->
         <provider
             android:name="androidx.core.content.FileProvider"

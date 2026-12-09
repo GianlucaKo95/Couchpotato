@@ -55,11 +55,54 @@ object DeviceSleep {
     }
 
     /** Power button: standby. Runs in the background; nothing happens if it is not set up. */
-    fun sleep(c: Context) {
-        if (!enabled(c)) return
+    fun sleep(c: Context, done: () -> Unit = {}) {
+        if (!enabled(c)) return done()
         val app = c.applicationContext
         Thread({
             runCatching { shell(app, "input keyevent KEYCODE_POWER", 10_000) }
+            done()
         }, "device-sleep").apply { isDaemon = true; start() }
+    }
+}
+
+/**
+ * Sleep timer for the whole device – whatever runs (YouTube, Netflix, Couchpotato): at the time
+ * the alarm presses the power button (needs [DeviceSleep] set up). Set in Settings or in the player.
+ */
+object GlobalSleep {
+    private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("devicesleep", Context.MODE_PRIVATE)
+    private fun pending(c: Context) = android.app.PendingIntent.getBroadcast(
+        c.applicationContext, 7, android.content.Intent(c.applicationContext, SleepAlarm::class.java),
+        android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** Wall clock of the standby, 0 = off. */
+    fun at(c: Context): Long = prefs(c).getLong("at", 0L).takeIf { it > System.currentTimeMillis() } ?: 0L
+
+    fun minutesLeft(c: Context): Long? = at(c).takeIf { it > 0 }?.let { ((it - System.currentTimeMillis() + 59_999) / 60_000).coerceAtLeast(1) }
+
+    fun set(c: Context, minutes: Int) {
+        val at = System.currentTimeMillis() + minutes * 60_000L
+        prefs(c).edit().putLong("at", at).apply()
+        val am = c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+        val exact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        if (exact) am.setExactAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pending(c))
+        else am.setAndAllowWhileIdle(android.app.AlarmManager.RTC_WAKEUP, at, pending(c))
+    }
+
+    fun cancel(c: Context) {
+        prefs(c).edit().remove("at").apply()
+        (c.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager).cancel(pending(c))
+    }
+
+    internal fun fired(c: Context) = prefs(c).edit().remove("at").apply()
+}
+
+/** The global sleep timer ran out: power button. */
+class SleepAlarm : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: android.content.Intent) {
+        GlobalSleep.fired(context)
+        val result = goAsync()
+        DeviceSleep.sleep(context) { result.finish() }
     }
 }

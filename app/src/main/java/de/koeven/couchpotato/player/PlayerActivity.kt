@@ -272,6 +272,9 @@ class PlayerActivity : Activity() {
     internal fun cycleSleep() {
         val episode = !isLive && items.getOrNull(player.currentMediaItemIndex)?.kind == PlayItem.KIND_EPISODE
         val step = sleep.cycle(episode)
+        // with standby set up the minutes run as the device-wide timer: it switches off even if you
+        // leave for YouTube; "nach dieser Folge" stays the player's own
+        if (DeviceSleep.enabled(this)) { if (step > 0) GlobalSleep.set(this, step) else GlobalSleep.cancel(this) }
         if (!sleep.endOfEpisode && !upNext.stillWatching) player.pauseAtEndOfMediaItems = false
         if (sleep.endOfEpisode) player.pauseAtEndOfMediaItems = true
         toast(SleepTimer.message(step))
@@ -280,14 +283,15 @@ class PlayerActivity : Activity() {
     }
 
     /** Sleep timer: stop, and let the Hausgeist switch the projector off (if one is set for this TV). */
-    private fun sleepTimerEnded() {
+    private fun sleepTimerEnded(afterEpisode: Boolean) {
         HausgeistLink.sleepTimerEnded { off ->
             if (off != null) de.koeven.couchpotato.ui.Notice.show("Gute Nacht – Beamer wird ausgeschaltet", long = true)
         }
         val app = applicationContext
         goToSleep("Sleep-Timer: Gute Nacht")
-        // the device itself into standby (smart projector: off) – a moment later, after the player closed
-        if (DeviceSleep.enabled(app)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ DeviceSleep.sleep(app) }, 1_500L)
+        // "nach dieser Folge": the device into standby (smart projector: off), after the player closed.
+        // Minutes run as the device-wide alarm, which presses the power button itself (twice = on again).
+        if (afterEpisode && DeviceSleep.enabled(app)) android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ DeviceSleep.sleep(app) }, 1_500L)
     }
 
     private fun goToSleep(message: String) {
@@ -323,7 +327,7 @@ class PlayerActivity : Activity() {
         lastChecks = now
         overlays.updateLabel()
         overlays.updateSoundStatus()
-        if (sleep.due()) { sleepTimerEnded(); return }
+        if (sleep.due()) { sleepTimerEnded(afterEpisode = false); return }
         when (val st = ScreenTime.state(this)) {
             is ScreenTime.State.LimitReached -> goToSleep(if (st.evening) "Schlafenszeit – gute Nacht!" else "Bildschirmzeit für heute ist vorbei")
             is ScreenTime.State.Bedtime -> goToSleep("Schlafenszeit – ab ${st.at} Uhr ist Schluss")
@@ -358,7 +362,7 @@ class PlayerActivity : Activity() {
             // sleep timer "nach dieser Folge": the player stopped at the end of the episode
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleep.endOfEpisode) {
                 sleep.endOfEpisode = false
-                sleepTimerEnded()
+                sleepTimerEnded(afterEpisode = true)
             }
         }
 

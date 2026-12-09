@@ -181,7 +181,27 @@ internal fun DeviceSleepSection() {
     var on by remember { mutableStateOf(de.koeven.couchpotato.player.DeviceSleep.enabled(context)) }
     var note by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    SectionTitle("Sleep-Timer", "Was passiert, wenn der Sleep-Timer im Player abläuft")
+    SectionTitle("Sleep-Timer", "Schaltet den Beamer aus – egal ob gerade Couchpotato, YouTube oder Netflix läuft")
+    val choices = listOf(0, 15, 30, 45, 60, 90, 120)
+    var left by remember { mutableStateOf(de.koeven.couchpotato.player.GlobalSleep.minutesLeft(context)) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) { kotlinx.coroutines.delay(20_000); left = de.koeven.couchpotato.player.GlobalSleep.minutesLeft(context) }
+    }
+    fun pick(step: Int) {
+        // from the running time to the next/previous choice
+        val cur = left?.let { l -> choices.lastOrNull { it in 1..l.toInt() } ?: 15 } ?: 0
+        val next = choices[(choices.indexOf(cur) + step + choices.size) % choices.size]
+        if (next == 0) de.koeven.couchpotato.player.GlobalSleep.cancel(context) else de.koeven.couchpotato.player.GlobalSleep.set(context, next)
+        left = de.koeven.couchpotato.player.GlobalSleep.minutesLeft(context)
+    }
+    SettingRow(
+        title = "Sleep-Timer",
+        description = if (!on) "Erst unten „Gerät ausschalten“ einrichten – sonst kann der Timer den Beamer nicht ausschalten"
+            else if (left != null) "Beamer geht in $left Min. aus – egal welche App läuft. ◀ ▶ ändern"
+            else "◀ ▶ oder OK: 15, 30, 45, 60, 90 oder 120 Minuten",
+        value = left?.let { "noch $it Min." } ?: "aus",
+        onStep = { d -> if (on) pick(d) },
+    ) { if (on) pick(1) }
     SettingRow(
         title = "Gerät ausschalten (Standby)",
         description = note ?: if (on) "An: der Beamer geht danach in Standby, wie mit der Power-Taste"
