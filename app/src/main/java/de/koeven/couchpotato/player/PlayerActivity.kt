@@ -279,6 +279,14 @@ class PlayerActivity : Activity() {
         overlays.refreshMenu()
     }
 
+    /** Sleep timer: stop, and let the Hausgeist switch the projector off (if one is set for this TV). */
+    private fun sleepTimerEnded() {
+        HausgeistLink.sleepTimerEnded { off ->
+            if (off != null) de.koeven.couchpotato.ui.Notice.show("Gute Nacht – Beamer wird ausgeschaltet", long = true)
+        }
+        goToSleep("Sleep-Timer: Gute Nacht")
+    }
+
     private fun goToSleep(message: String) {
         saveCurrent()
         player.playWhenReady = false
@@ -312,7 +320,7 @@ class PlayerActivity : Activity() {
         lastChecks = now
         overlays.updateLabel()
         overlays.updateSoundStatus()
-        if (sleep.due()) { goToSleep("Sleep-Timer: Gute Nacht"); return }
+        if (sleep.due()) { sleepTimerEnded(); return }
         when (val st = ScreenTime.state(this)) {
             is ScreenTime.State.LimitReached -> goToSleep(if (st.evening) "Schlafenszeit – gute Nacht!" else "Bildschirmzeit für heute ist vorbei")
             is ScreenTime.State.Bedtime -> goToSleep("Schlafenszeit – ab ${st.at} Uhr ist Schluss")
@@ -347,7 +355,7 @@ class PlayerActivity : Activity() {
             // sleep timer "nach dieser Folge": the player stopped at the end of the episode
             if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM && sleep.endOfEpisode) {
                 sleep.endOfEpisode = false
-                goToSleep("Sleep-Timer: Gute Nacht")
+                sleepTimerEnded()
             }
         }
 

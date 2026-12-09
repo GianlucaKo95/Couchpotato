@@ -105,6 +105,21 @@ object HausgeistLink {
         status.value = Status.Off
     }
 
+    /**
+     * Sleep timer ran out: the Hausgeist switches off what is set for this TV (the projector, its
+     * plug …). [done] gets the entity that went off, or null (not paired, nothing set, no answer).
+     */
+    fun sleepTimerEnded(done: (String?) -> Unit = {}) {
+        val token = token() ?: return done(null)
+        Thread({
+            val off = runCatching {
+                http("POST", "${url()}/api/tv/event", JSONObject().put("type", "sleep"), auth = token)
+                    .takeIf { it.optBoolean("ok") }?.optString("off")?.ifEmpty { null }
+            }.getOrNull()
+            done(off)
+        }, "hausgeist-sleep").apply { isDaemon = true; start() }
+    }
+
     // ---------------- command loop ----------------
 
     private fun startLoop() {
