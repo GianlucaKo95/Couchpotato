@@ -46,6 +46,9 @@ struct RootView: View {
                 WelcomeView()
             }
         }
+        // iOS dreht Menüs, die sich nach oben öffnen, standardmäßig um (erster Eintrag unten).
+        // Bei langen Listen (Staffeln, Kategorien, Einstellungen) muss man dann nach oben scrollen.
+        .menuOrder(.fixed)
         .fullScreenCover(isPresented: Binding(get: { model.vod != nil }, set: { if !$0 { model.closeVod() } })) {
             if let vod = model.vod { VodPlayerScreen(session: vod) }
         }
