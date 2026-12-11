@@ -14,7 +14,7 @@ struct HomeView: View {
             GeometryReader { g in
                 if let hero {
                     // the picture stays put in the upper half, only the rows below scroll;
-                    // tapping a title shows it up there, tapping it again opens or plays it
+                    // swiping a row sideways shows the title at its left edge up there, a tap opens it
                     let full = g.size.height + g.safeAreaInsets.top
                     VStack(spacing: 0) {
                         HeroView(hero: hero, height: max(full * (vertical == .compact ? 0.55 : 0.5), 220)) { path.append(hero.entry) }
@@ -69,15 +69,12 @@ struct HomeView: View {
         return e.map { Hero(entry: $0, image: p.item.image ?? $0.image, progress: p) }
     }
 
-    /// First tap: show it in the picture. Second tap on the same title: open it.
-    private func pickEntry(_ e: Entry) {
-        if hero?.id == e.id { path.append(e); return }
-        picked = Hero(entry: e, image: e.image, progress: nil)
+    private func focusEntry(_ e: Entry) {
+        if hero?.id != e.id { picked = Hero(entry: e, image: e.image, progress: nil) }
     }
 
-    private func pickProgress(_ p: ProgressEntry) {
-        if hero?.id == p.id { model.resume(p); return }
-        picked = heroFor(p) ?? picked
+    private func focusProgress(_ p: ProgressEntry) {
+        if hero?.id != p.id, let h = heroFor(p) { picked = h }
     }
 
     private var standardHero: Hero? {
@@ -94,9 +91,7 @@ struct HomeView: View {
     @ViewBuilder private var rows: some View {
         let continuing = model.continueWatching
         if !continuing.isEmpty {
-            row("Weiterschauen") {
-                ForEach(continuing) { e in ContinueCard(entry: e, selected: hero?.id == e.id) { pickProgress(e) } }
-            }
+            ContinueRow(entries: continuing, selected: hero?.id, focus: focusProgress)
         }
         let favs = model.favorites
         let channels = favs + model.recent.filter { r in !favs.contains { $0.id == r.id } }.prefix(3)
@@ -117,13 +112,13 @@ struct HomeView: View {
             }
         }
         let forYou = model.forYou
-        if !forYou.items.isEmpty { PosterRow(title: "Für dich", entries: forYou.items, selected: hero?.id, pick: pickEntry) }
+        if !forYou.items.isEmpty { PosterRow(title: "Für dich", entries: forYou.items, selected: hero?.id, focus: focusEntry) }
         let mine = model.myList
-        if !mine.isEmpty { PosterRow(title: "Meine Liste", entries: mine, selected: hero?.id, pick: pickEntry) }
+        if !mine.isEmpty { PosterRow(title: "Meine Liste", entries: mine, selected: hero?.id, focus: focusEntry) }
         let films = model.newest(Entry.movie)
-        if !films.isEmpty { PosterRow(title: "Neue Filme", entries: films, selected: hero?.id, pick: pickEntry) }
+        if !films.isEmpty { PosterRow(title: "Neue Filme", entries: films, selected: hero?.id, focus: focusEntry) }
         let series = model.newest(Entry.series)
-        if !series.isEmpty { PosterRow(title: "Neue Serien", entries: series, selected: hero?.id, pick: pickEntry) }
+        if !series.isEmpty { PosterRow(title: "Neue Serien", entries: series, selected: hero?.id, focus: focusEntry) }
     }
 
     private func row<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
@@ -198,14 +193,39 @@ struct HeroView: View {
     }
 }
 
+/// "Weiterschauen" on Start: swiping sideways puts the card at the left edge up in the picture.
+struct ContinueRow: View {
+    let entries: [ProgressEntry]
+    let selected: String?
+    let focus: (ProgressEntry) -> Void
+    @State private var leading: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Weiterschauen").font(.title2.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, 20)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(entries) { e in ContinueCard(entry: e, selected: selected == e.id) }
+                }
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $leading, anchor: .leading)
+            .onChange(of: leading) { _, id in
+                if let e = entries.first(where: { $0.id == id }) { focus(e) }
+            }
+        }
+    }
+}
+
 struct ContinueCard: View {
     @EnvironmentObject private var model: AppModel
     let entry: ProgressEntry
     var selected = false
-    var tap: (() -> Void)? = nil
 
     var body: some View {
-        Button { if let tap { tap() } else { model.resume(entry) } } label: {
+        Button { model.resume(entry) } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ZStack(alignment: .bottomLeading) {
                     RemoteImage(url: entry.item.image) { Theme.surface.overlay(Image(systemName: "film").foregroundStyle(Theme.muted)) }

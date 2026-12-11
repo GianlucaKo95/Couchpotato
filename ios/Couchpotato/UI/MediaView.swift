@@ -105,9 +105,10 @@ struct PosterRow: View {
     let title: String
     let entries: [Entry]
     var more: CategoryRoute? = nil
-    /// Start: a tap shows the title up in the pinned picture instead of opening it.
+    /// Start: the title at the left edge of the row is shown up in the pinned picture while swiping.
     var selected: String? = nil
-    var pick: ((Entry) -> Void)? = nil
+    var focus: ((Entry) -> Void)? = nil
+    @State private var leading: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -127,15 +128,15 @@ struct PosterRow: View {
             .padding(.horizontal, 20)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(entries) { e in
-                        if let pick {
-                            Button { pick(e) } label: { Poster(entry: e, width: 120, selected: selected == e.id) }.buttonStyle(.plain)
-                        } else {
-                            NavigationLink(value: e) { Poster(entry: e, width: 120) }
-                        }
-                    }
+                    ForEach(entries) { e in NavigationLink(value: e) { Poster(entry: e, width: 120, selected: selected == e.id) } }
                 }
-                .padding(.horizontal, 20)
+                .scrollTargetLayout()
+            }
+            .contentMargins(.horizontal, 20, for: .scrollContent)
+            .scrollTargetBehavior(.viewAligned)
+            .scrollPosition(id: $leading, anchor: .leading)
+            .onChange(of: leading) { _, id in
+                if let focus, let e = entries.first(where: { $0.id == id }) { focus(e) }
             }
         }
     }
