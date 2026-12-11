@@ -105,6 +105,9 @@ struct PosterRow: View {
     let title: String
     let entries: [Entry]
     var more: CategoryRoute? = nil
+    /// Start: a tap shows the title up in the pinned picture instead of opening it.
+    var selected: String? = nil
+    var pick: ((Entry) -> Void)? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -124,7 +127,13 @@ struct PosterRow: View {
             .padding(.horizontal, 20)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
-                    ForEach(entries) { e in NavigationLink(value: e) { Poster(entry: e, width: 120) } }
+                    ForEach(entries) { e in
+                        if let pick {
+                            Button { pick(e) } label: { Poster(entry: e, width: 120, selected: selected == e.id) }.buttonStyle(.plain)
+                        } else {
+                            NavigationLink(value: e) { Poster(entry: e, width: 120) }
+                        }
+                    }
                 }
                 .padding(.horizontal, 20)
             }
@@ -136,6 +145,7 @@ struct Poster: View {
     @EnvironmentObject private var model: AppModel
     let entry: Entry
     let width: CGFloat
+    var selected = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -144,7 +154,7 @@ struct Poster: View {
             }
             .frame(width: width, height: width * 1.5)
             .clipShape(RoundedRectangle(cornerRadius: 12))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(Theme.hairline))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(selected ? Theme.accent : Theme.hairline, lineWidth: selected ? 2.5 : 1))
             .overlay(alignment: .topTrailing) {
                 if model.onList(entry) {
                     Image(systemName: "bookmark.fill").font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.text)

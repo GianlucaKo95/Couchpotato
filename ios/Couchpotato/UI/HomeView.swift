@@ -7,30 +7,45 @@ struct HomeView: View {
     @Environment(\.verticalSizeClass) private var vertical
     @Binding var section: AppSection
     @State private var path = NavigationPath()
+    @State private var picked: Hero?
 
     var body: some View {
         NavigationStack(path: $path) {
             GeometryReader { g in
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 32) {
-                        if let hero {
-                            HeroView(hero: hero, height: vertical == .compact ? g.size.height * 0.92 : 520) { path.append(hero.entry) }
-                        } else {
-                            Text("Start").font(.largeTitle.bold()).foregroundStyle(Theme.text).padding(.horizontal, 20).padding(.top, 56)
+                if let hero {
+                    // the picture stays put in the upper half, only the rows below scroll;
+                    // tapping a title shows it up there, tapping it again opens or plays it
+                    let full = g.size.height + g.safeAreaInsets.top
+                    VStack(spacing: 0) {
+                        HeroView(hero: hero, height: max(full * (vertical == .compact ? 0.55 : 0.5), 220)) { path.append(hero.entry) }
+                            .id(hero.id)
+                            .transition(.opacity)
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 32) { rows }
+                                .padding(.top, 12).padding(.bottom, 32)
                         }
-                        rows
-                        if model.continueWatching.isEmpty && model.favorites.isEmpty && model.catalog.entries.isEmpty { emptyState }
+                        .refreshable { await model.syncNow(quiet: false) }
                     }
-                    .padding(.bottom, 32)
-                }
-                .ignoresSafeArea(edges: .top)
-                .overlay(alignment: .topTrailing) {
-                    TopButtons().padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6).glassEffect(.regular.interactive(), in: Capsule())
-                        .padding(.trailing, 16).padding(.top, 4)
+                    .animation(.easeInOut(duration: 0.25), value: hero.id)
+                    .ignoresSafeArea(edges: .top)
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 32) {
+                            Text("Start").font(.largeTitle.bold()).foregroundStyle(Theme.text).padding(.horizontal, 20).padding(.top, 56)
+                            rows
+                            if model.continueWatching.isEmpty && model.favorites.isEmpty && model.catalog.entries.isEmpty { emptyState }
+                        }
+                        .padding(.bottom, 32)
+                    }
+                    .ignoresSafeArea(edges: .top)
+                    .refreshable { await model.syncNow(quiet: false) }
                 }
             }
+            .overlay(alignment: .topTrailing) {
+                TopButtons().padding(.leading, 14).padding(.trailing, 6).padding(.vertical, 6).glassEffect(.regular.interactive(), in: Capsule())
+                    .padding(.trailing, 16).padding(.top, 4)
+            }
             .background(Theme.background)
-            .refreshable { await model.syncNow(quiet: false) }
             .navigationDestination(for: Entry.self) { e in
                 if e.kind == Entry.series { SeriesDetail(entry: e) } else { MovieDetail(entry: e) }
             }
@@ -44,9 +59,28 @@ struct HomeView: View {
         let entry: Entry
         let image: String?
         let progress: ProgressEntry?
+        var id: String { progress?.id ?? entry.id }
     }
 
-    private var hero: Hero? {
+    private var hero: Hero? { picked ?? standardHero }
+
+    private func heroFor(_ p: ProgressEntry) -> Hero? {
+        let e = p.item.kind == "episode" ? p.item.seriesId.flatMap { model.entry(Entry.series, $0) } : model.entry(Entry.movie, p.item.streamId)
+        return e.map { Hero(entry: $0, image: p.item.image ?? $0.image, progress: p) }
+    }
+
+    /// First tap: show it in the picture. Second tap on the same title: open it.
+    private func pickEntry(_ e: Entry) {
+        if hero?.id == e.id { path.append(e); return }
+        picked = Hero(entry: e, image: e.image, progress: nil)
+    }
+
+    private func pickProgress(_ p: ProgressEntry) {
+        if hero?.id == p.id { model.resume(p); return }
+        picked = heroFor(p) ?? picked
+    }
+
+    private var standardHero: Hero? {
         if let p = model.continueWatching.first {
             let e = p.item.kind == "episode" ? p.item.seriesId.flatMap { model.entry(Entry.series, $0) } : model.entry(Entry.movie, p.item.streamId)
             if let e { return Hero(entry: e, image: p.item.image ?? e.image, progress: p) }
@@ -61,7 +95,7 @@ struct HomeView: View {
         let continuing = model.continueWatching
         if !continuing.isEmpty {
             row("Weiterschauen") {
-                ForEach(continuing) { e in ContinueCard(entry: e) }
+                ForEach(continuing) { e in ContinueCard(entry: e, selected: hero?.id == e.id) { pickProgress(e) } }
             }
         }
         let favs = model.favorites
@@ -83,13 +117,13 @@ struct HomeView: View {
             }
         }
         let forYou = model.forYou
-        if !forYou.items.isEmpty { PosterRow(title: "Für dich", entries: forYou.items) }
+        if !forYou.items.isEmpty { PosterRow(title: "Für dich", entries: forYou.items, selected: hero?.id, pick: pickEntry) }
         let mine = model.myList
-        if !mine.isEmpty { PosterRow(title: "Meine Liste", entries: mine) }
+        if !mine.isEmpty { PosterRow(title: "Meine Liste", entries: mine, selected: hero?.id, pick: pickEntry) }
         let films = model.newest(Entry.movie)
-        if !films.isEmpty { PosterRow(title: "Neue Filme", entries: films) }
+        if !films.isEmpty { PosterRow(title: "Neue Filme", entries: films, selected: hero?.id, pick: pickEntry) }
         let series = model.newest(Entry.series)
-        if !series.isEmpty { PosterRow(title: "Neue Serien", entries: series) }
+        if !series.isEmpty { PosterRow(title: "Neue Serien", entries: series, selected: hero?.id, pick: pickEntry) }
     }
 
     private func row<C: View>(_ title: String, @ViewBuilder content: () -> C) -> some View {
@@ -167,9 +201,11 @@ struct HeroView: View {
 struct ContinueCard: View {
     @EnvironmentObject private var model: AppModel
     let entry: ProgressEntry
+    var selected = false
+    var tap: (() -> Void)? = nil
 
     var body: some View {
-        Button { model.resume(entry) } label: {
+        Button { if let tap { tap() } else { model.resume(entry) } } label: {
             VStack(alignment: .leading, spacing: 6) {
                 ZStack(alignment: .bottomLeading) {
                     RemoteImage(url: entry.item.image) { Theme.surface.overlay(Image(systemName: "film").foregroundStyle(Theme.muted)) }
@@ -184,6 +220,7 @@ struct ContinueCard: View {
                     }
                 }
                 .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay { if selected { RoundedRectangle(cornerRadius: 12).stroke(Theme.accent, lineWidth: 2.5) } }
                 Text(entry.item.title).font(.subheadline.weight(.semibold)).lineLimit(1).foregroundStyle(Theme.text)
                 Text(entry.upNext ? "Nächste Folge" : (entry.item.subtitle ?? remaining)).font(.footnote).lineLimit(1).foregroundStyle(Theme.muted)
             }
