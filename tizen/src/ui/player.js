@@ -90,6 +90,8 @@ class Player {
     clearInterval(this.watchTimer);
     clearTimeout(this.hideTimer);
     clearTimeout(this.seekTimer);
+    clearInterval(this.diagTimer);
+    this.diag = null;
     this.active = false;
     document.body.classList.remove('playing');
     if (this.el) this.el.remove();
@@ -364,7 +366,18 @@ class Player {
   }
 
   // MARK: keys
+  /** Blue key: what the TV's player reports about the stream (for problems on single TV models). */
+  toggleDiagnostics() {
+    if (this.diag) { clearInterval(this.diagTimer); this.diag.remove(); this.diag = null; return; }
+    this.diag = h('div.diag');
+    this.el.appendChild(this.diag);
+    const draw = () => { if (this.diag) { clear(this.diag); for (const l of engine.diagnostics()) this.diag.appendChild(h('div', null, l)); } };
+    draw();
+    this.diagTimer = setInterval(draw, 1000);
+  }
+
   onKey(code) {
+    if (code === K.BLUE) { this.toggleDiagnostics(); return; }
     if (this.mode === 'live') return this.liveKey(code);
     const shown = this.controlsShown;
     switch (code) {

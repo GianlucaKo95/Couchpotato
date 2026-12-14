@@ -309,3 +309,6 @@ body.playing .toast { z-index: 60; }
 .b-hints span { margin-top: 6px; }
 /* household code: big enough to read from the sofa and type on the next device */
 .hh-code { font-size: 44px; font-weight: 600; letter-spacing: 4px; color: var(--text); margin: 4px 0 12px; font-variant-numeric: tabular-nums; }
+
+/* blue key in the player: what the TV's player reports */
+.diag { position: absolute; left: 60px; top: 60px; max-width: 1500px; padding: 24px 30px; border-radius: 16px; background: rgba(0, 0, 0, .82); color: #fff; font-size: 22px; line-height: 1.45; z-index: 70; font-family: monospace; word-break: break-all; }

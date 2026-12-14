@@ -29,6 +29,7 @@ class Engine {
     this.url = url;
     this.rect = rect;
     this.ended = false;
+    this.log = [];
     if (hasAvplay()) return this.openAvplay(url, start);
     return this.openVideo(url, start);
   }
@@ -47,14 +48,15 @@ class Engine {
       onbufferingprogress: () => {},
       oncurrentplaytime: (ms) => live() && this.emit('time', ms / 1000),
       onstreamcompleted: () => { if (live()) { this.ended = true; this.emit('ended'); } },
-      onerror: (e) => fail(e),
-      onevent: () => {},
+      onerror: (e) => { this.note('Fehler ' + e); fail(e); },
+      onevent: (type, data) => live() && this.note(type + (data ? ' ' + data : '')),
       onsubtitlechange: (dur, text) => live() && this.emit('subtitle', text, dur),
       ondrmevent: () => {},
     });
     return new Promise((resolve, reject) => {
       av.prepareAsync(() => {
         if (!live()) { resolve(); return; }
+        this.note('bereit');
         try {
           if (start > 1) av.seekTo(Math.floor(start * 1000));
           av.play();
@@ -78,6 +80,25 @@ class Engine {
     if (start > 1) v.currentTime = start;
     // a failed start is reported once, through onerror
     return v.play().catch(() => {});
+  }
+
+  note(text) { if (this.log) { this.log.push(new Date().toTimeString().slice(0, 8) + ' ' + String(text).slice(0, 120)); if (this.log.length > 8) this.log.shift(); } }
+
+  /** What the TV's player knows about the running stream – shown with the blue key. */
+  diagnostics() {
+    const lines = [];
+    const tv = (f) => { try { return f(); } catch (e) { return '?'; } };
+    lines.push('Modell: ' + tv(() => webapis.productinfo.getRealModel()) + ' · Firmware: ' + tv(() => webapis.productinfo.getFirmware()));
+    lines.push('Tizen: ' + tv(() => tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version')) + ' · Chrome: ' + ((navigator.userAgent.match(/Chrome\/([\d.]+)/) || [])[1] || '?'));
+    lines.push('Player: ' + (hasAvplay() ? 'AVPlay ' + tv(() => webapis.avplay.getVersion()) + ' · ' + tv(() => webapis.avplay.getState()) : 'HTML-Video'));
+    lines.push('Adresse: ' + String(this.url || '').replace(/\/\/[^/]+\/(live|movie|series)\/[^/]+\/[^/]+\//, '//…/$1/…/'));
+    if (hasAvplay()) {
+      const info = tv(() => webapis.avplay.getCurrentStreamInfo());
+      if (Array.isArray(info)) for (const t of info) lines.push(t.type + ': ' + String(t.extra_info || '').slice(0, 160));
+    }
+    lines.push('Zeit: ' + Math.round(this.time) + ' s / ' + Math.round(this.duration) + ' s · Bild: ' + JSON.stringify(this.rect || 'voll'));
+    for (const l of this.log || []) lines.push(l);
+    return lines;
   }
 
   setRect(rect) { this.rect = rect; this.applyRect(); }
