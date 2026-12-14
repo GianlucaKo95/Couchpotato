@@ -60,6 +60,11 @@ class Engine {
         try {
           if (start > 1) av.seekTo(Math.floor(start * 1000));
           av.play();
+          // 2017 TVs (Tizen 3) scale a small window wrongly when the rectangle was set before the
+          // stream's size was known (stripes in the preview, fine in full screen): set it again now
+          this.applyRect();
+          try { av.setDisplayMethod(this.fit || 'PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (e) { /* older TVs */ }
+          setTimeout(() => { if (live()) this.applyRect(); }, 600);
           this.emit('buffering', false);
           resolve();
         } catch (e) { fail(e && e.message ? e.message : e); reject(e); }
