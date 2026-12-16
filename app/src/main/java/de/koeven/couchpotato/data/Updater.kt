@@ -15,8 +15,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.URL
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import java.security.MessageDigest
 
 /**
@@ -98,24 +97,23 @@ object Updater {
     suspend fun install(c: Context, r: Release, onProgress: (Int) -> Unit = {}) = withContext(Dispatchers.IO) {
         File(c.cacheDir, "update.apk").delete()          // left over from older builds
         val file = updateFile(c)
-        val api = (URL(r.url).openConnection() as HttpURLConnection).apply {
-            instanceFollowRedirects = false
-            connectTimeout = 15_000; readTimeout = 30_000
-            if (BuildConfig.UPDATE_TOKEN.isNotBlank()) setRequestProperty("Authorization", "Bearer ${BuildConfig.UPDATE_TOKEN}")
-            setRequestProperty("Accept", "application/octet-stream")
-            setRequestProperty("User-Agent", "Couchpotato-Updater")
-        }
-        val conn = if (api.responseCode in 300..399) {
+        val first = http.newCall(okhttp3.Request.Builder().url(r.url).apply {
+            if (BuildConfig.UPDATE_TOKEN.isNotBlank()) header("Authorization", "Bearer ${BuildConfig.UPDATE_TOKEN}")
+            header("Accept", "application/octet-stream")
+            header("User-Agent", "Couchpotato-Updater")
+        }.build()).execute()
+        val resp = if (first.code in 300..399) {
             // the signed download link must be fetched without our token
-            val location = api.getHeaderField("Location") ?: throw IOException("Download-Link fehlt")
-            api.disconnect()
-            (URL(location).openConnection() as HttpURLConnection).apply { connectTimeout = 15_000; readTimeout = 30_000 }
-        } else api
+            val location = first.header("Location") ?: run { first.close(); throw IOException("Download-Link fehlt") }
+            first.close()
+            http.newBuilder().followRedirects(true).followSslRedirects(true).build().newCall(okhttp3.Request.Builder().url(location).header("User-Agent", "Couchpotato-Updater").build()).execute()
+        } else first
         val digest = MessageDigest.getInstance("SHA-256")
-        try {
-            if (conn.responseCode !in 200..299) throw IOException("Download fehlgeschlagen (HTTP ${conn.responseCode})")
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: r.size
-            conn.inputStream.use { input ->
+        resp.use { conn ->
+            if (!conn.isSuccessful) throw IOException("Download fehlgeschlagen (HTTP ${conn.code})")
+            val body = conn.body ?: throw IOException("Download leer")
+            val total = body.contentLength().takeIf { it > 0 } ?: r.size
+            body.byteStream().use { input ->
                 file.outputStream().use { out ->
                     val buf = ByteArray(64 * 1024)
                     var done = 0L
@@ -130,7 +128,7 @@ object Updater {
                     }
                 }
             }
-        } finally { conn.disconnect() }
+        }
         val hash = digest.digest().joinToString("") { "%02x".format(it) }
         val sizeWrong = r.size > 0 && file.length() != r.size
         if (sizeWrong || (r.sha256 != null && !hash.equals(r.sha256, ignoreCase = true))) {
@@ -175,15 +173,47 @@ object Updater {
     }
 
     private fun get(url: String): String {
-        val conn = URL(url).openConnection() as HttpURLConnection
-        conn.connectTimeout = 15_000; conn.readTimeout = 20_000
-        if (BuildConfig.UPDATE_TOKEN.isNotBlank()) conn.setRequestProperty("Authorization", "Bearer ${BuildConfig.UPDATE_TOKEN}")
-        conn.setRequestProperty("Accept", "application/vnd.github+json")
-        conn.setRequestProperty("User-Agent", "Couchpotato-Updater")
-        try {
-            if (conn.responseCode !in 200..299) throw IOException(if (conn.responseCode == 401) "Update-Schlüssel ungültig oder abgelaufen" else "GitHub antwortet mit HTTP ${conn.responseCode}")
-            return conn.inputStream.bufferedReader().use { it.readText() }
-        } finally { conn.disconnect() }
+        val req = okhttp3.Request.Builder().url(url).apply {
+            if (BuildConfig.UPDATE_TOKEN.isNotBlank()) header("Authorization", "Bearer ${BuildConfig.UPDATE_TOKEN}")
+            header("Accept", "application/vnd.github+json")
+            header("User-Agent", "Couchpotato-Updater")
+        }.build()
+        http.newCall(req).execute().use { conn ->
+            if (!conn.isSuccessful) throw IOException(if (conn.code == 401) "Update-Schlüssel ungültig oder abgelaufen" else "GitHub antwortet mit HTTP ${conn.code}")
+            return conn.body?.string() ?: ""
+        }
+    }
+
+    /**
+     * Some projectors' and routers' name servers don't know api.github.com ("Unable to resolve host"):
+     * then the address is asked from Cloudflare or Google over HTTPS instead.
+     */
+    private object FallbackDns : okhttp3.Dns {
+        private val bootstrap = okhttp3.OkHttpClient()
+        private fun doh(url: String, vararg ips: String) = okhttp3.dnsoverhttps.DnsOverHttps.Builder().client(bootstrap)
+            .url(url.toHttpUrl()).bootstrapDnsHosts(ips.map { java.net.InetAddress.getByName(it) }).build()
+        private val resolvers by lazy {
+            listOf(
+                doh("https://cloudflare-dns.com/dns-query", "1.1.1.1", "1.0.0.1"),
+                doh("https://dns.google/dns-query", "8.8.8.8", "8.8.4.4"),
+            )
+        }
+
+        override fun lookup(hostname: String): List<java.net.InetAddress> {
+            val first = runCatching { okhttp3.Dns.SYSTEM.lookup(hostname) }
+            first.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+            for (r in resolvers) runCatching { r.lookup(hostname) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let { return it }
+            throw first.exceptionOrNull() ?: java.net.UnknownHostException(hostname)
+        }
+    }
+
+    private val http by lazy {
+        okhttp3.OkHttpClient.Builder()
+            .dns(FallbackDns)
+            .followRedirects(false).followSslRedirects(false)
+            .connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS)
+            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
+            .build()
     }
 }
 
