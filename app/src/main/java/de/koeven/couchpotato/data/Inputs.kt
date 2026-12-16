@@ -73,8 +73,15 @@ object Inputs {
         val app = c.applicationContext
         when {
             key.startsWith("input:tif:") -> {
-                val uri = TvContract.buildChannelUriForPassthroughInput(key.removePrefix("input:tif:"))
-                if (runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess) return true
+                // shown by Couchpotato itself (TvView); the system's TV app did nothing on the HY200
+                val id = key.removePrefix("input:tif:")
+                val label = cached?.firstOrNull { it.key == key }?.label ?: "HDMI"
+                val view = Intent(c, de.koeven.couchpotato.player.HdmiActivity::class.java)
+                    .putExtra(de.koeven.couchpotato.player.HdmiActivity.EXTRA_INPUT, id)
+                    .putExtra(de.koeven.couchpotato.player.HdmiActivity.EXTRA_LABEL, label)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                if (runCatching { c.startActivity(view) }.isSuccess) return true
+                val uri = TvContract.buildChannelUriForPassthroughInput(id)
                 return adb(app, "am start -a android.intent.action.VIEW -d '$uri'")
             }
             key.startsWith("input:act:") -> {
