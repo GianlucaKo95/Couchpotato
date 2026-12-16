@@ -191,6 +191,13 @@ internal fun InputSection() {
             value = "wechseln",
         ) { de.koeven.couchpotato.data.Inputs.open(context, src.key) }
     }
+    for (home in remember { de.koeven.couchpotato.data.Inputs.otherHomes(context) }) {
+        SettingRow(
+            title = "Startseite des Beamers",
+            description = "Öffnet den alten Startbildschirm (${home.packageName}) – dort geht die Signalquelle. Zurück mit der Home-Taste",
+            value = "öffnen",
+        ) { de.koeven.couchpotato.data.AppsRepository.launch(context, home.flattenToShortString()) }
+    }
     // the projector's own windows: one of them is its "Signalquelle" – try them out
     val windows = remember { de.koeven.couchpotato.data.Inputs.candidates(context) }
     if (windows.isEmpty()) Hint("Hersteller-Apps auf diesem Gerät: " + remember { de.koeven.couchpotato.data.Inputs.vendorPackages(context) })

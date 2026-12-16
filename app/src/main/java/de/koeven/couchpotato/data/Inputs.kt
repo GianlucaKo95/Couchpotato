@@ -98,6 +98,14 @@ object Inputs {
         return false
     }
 
+    /** Other start screens on the device (the projector maker's launcher), without Android's fallback. */
+    fun otherHomes(c: Context): List<ComponentName> = runCatching {
+        c.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), 0)
+            .map { it.activityInfo }
+            .filter { it.packageName != c.packageName && it.packageName != "com.android.settings" && it.packageName != "com.android.tv.settings" }
+            .map { ComponentName(it.packageName, it.name) }
+    }.getOrDefault(emptyList())
+
     private val BROAD = Regex("(?i)(source|signal|hdmi|input|tvd|tvplay|tvactivity|livetv|channel|passthrough|tvview|external)")
 
     /**
@@ -109,16 +117,18 @@ object Inputs {
         val pkgs = runCatching { pm.getInstalledPackages(0) }.getOrDefault(emptyList()).map { it.packageName }
             .filter { n -> VENDOR.any { n.startsWith(it) } }
         val out = ArrayList<Source>()
-        for (pkg in pkgs) {
+        val homes = otherHomes(c).map { it.packageName }.toSet()
+        for (pkg in (homes + pkgs).distinct()) {
             val pi = runCatching { pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES) }.getOrNull() ?: continue
             for (ai in pi.activities.orEmpty()) {
                 val name = ai.name.substringAfterLast('.')
-                if (!BROAD.containsMatchIn(name) && !BROAD.containsMatchIn(pkg.substringAfterLast('.'))) continue
+                // the maker's launcher: every window (one of them switches the source)
+                if (pkg !in homes && !BROAD.containsMatchIn(name) && !BROAD.containsMatchIn(pkg.substringAfterLast('.'))) continue
                 if (NOT.containsMatchIn(name)) continue
                 out += Source("input:act:" + ComponentName(pkg, ai.name).flattenToShortString(), "$name · ${pkg.removePrefix("com.")}", ai.exported)
             }
         }
-        return out.sortedBy { if (it.exported) 0 else 1 }.take(16)
+        return out.sortedBy { if (it.exported) 0 else 1 }.take(40)
     }
 
     /** Source key on the remote: the first input. */

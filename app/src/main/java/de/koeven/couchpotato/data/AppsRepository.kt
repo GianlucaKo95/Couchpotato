@@ -61,6 +61,10 @@ object AppsRepository {
                 }
             }
         }
+        // the projector's own start screen (its HOME window never shows up among the apps)
+        if (!android.os.Build.MANUFACTURER.equals("Amazon", true)) {
+            for (cn in Inputs.otherHomes(context)) found[cn.flattenToShortString()] = "Startseite"
+        }
         // HDMI & co.: the projector launcher's "Signalquelle" button
         val inputs = runCatching { Inputs.find(context) }.getOrDefault(emptyList()).map { src ->
             val short = if (src.label.length > 9) "HDMI" else src.label
