@@ -84,7 +84,7 @@ class HdmiActivity : Activity() {
             val ok = runCatching { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, uri)) }.isSuccess
             if (ok) { finish(); return }
         }
-        show("$label: $why", stay = true)
+        show("$label: $why\nEinstellungen → System & Info → Eingang: dort die Fenster des Beamers ausprobieren", stay = true)
     }
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {

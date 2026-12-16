@@ -95,6 +95,29 @@ object Inputs {
         return false
     }
 
+    private val BROAD = Regex("(?i)(source|signal|hdmi|input|tvd|tvplay|tvactivity|livetv|channel|passthrough|tvview|external)")
+
+    /**
+     * Every window of the maker's apps that might switch the input – for trying them out in Settings
+     * (Android's own way failed on the HY200: "Verbindung zum Eingang fehlgeschlagen").
+     */
+    fun candidates(c: Context): List<Source> {
+        val pm = c.packageManager
+        val pkgs = runCatching { pm.getInstalledPackages(0) }.getOrDefault(emptyList()).map { it.packageName }
+            .filter { n -> VENDOR.any { n.startsWith(it) } }
+        val out = ArrayList<Source>()
+        for (pkg in pkgs) {
+            val pi = runCatching { pm.getPackageInfo(pkg, PackageManager.GET_ACTIVITIES) }.getOrNull() ?: continue
+            for (ai in pi.activities.orEmpty()) {
+                val name = ai.name.substringAfterLast('.')
+                if (!BROAD.containsMatchIn(name) && !BROAD.containsMatchIn(pkg.substringAfterLast('.'))) continue
+                if (NOT.containsMatchIn(name)) continue
+                out += Source("input:act:" + ComponentName(pkg, ai.name).flattenToShortString(), "$name · ${pkg.removePrefix("com.")}", ai.exported)
+            }
+        }
+        return out.sortedBy { if (it.exported) 0 else 1 }.take(16)
+    }
+
     /** Source key on the remote: the first input. */
     fun openFirst(c: Context): Boolean = find(c).firstOrNull()?.let { open(c, it.key) } ?: false
 
@@ -103,6 +126,9 @@ object Inputs {
         Thread({ de.koeven.couchpotato.player.DeviceSleep.run(app, cmd) }, "input-switch").apply { isDaemon = true; start() }
         return true
     }
+
+    fun vendorPackages(c: Context): String = runCatching { c.packageManager.getInstalledPackages(0) }.getOrDefault(emptyList())
+        .map { it.packageName }.filter { n -> VENDOR.any { n.startsWith(it) } }.joinToString(", ").ifEmpty { "keine" }
 
     /** For Settings: what this device offers (helps with unknown projector models). */
     fun describe(c: Context): String {

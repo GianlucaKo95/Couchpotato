@@ -183,16 +183,27 @@ internal fun InputSection() {
     SectionTitle("Eingang (HDMI)", "Wechselt zum HDMI-Eingang des Beamers – auch mit der Quelle-Taste der Fernbedienung oder der Kachel „Beamer · HDMI“ bei den Apps")
     if (found.isEmpty()) {
         SettingRow(title = "HDMI-Eingang", description = info, value = "nicht gefunden") {}
-    } else {
-        for (src in found) {
+    }
+    for (src in found) {
+        SettingRow(
+            title = src.label,
+            description = "OK: umschalten. Zurück zu Couchpotato mit der Zurück- oder Home-Taste",
+            value = "wechseln",
+        ) { de.koeven.couchpotato.data.Inputs.open(context, src.key) }
+    }
+    // the projector's own windows: one of them is its "Signalquelle" – try them out
+    val windows = remember { de.koeven.couchpotato.data.Inputs.candidates(context) }
+    if (windows.isEmpty()) Hint("Hersteller-Apps auf diesem Gerät: " + remember { de.koeven.couchpotato.data.Inputs.vendorPackages(context) })
+    if (windows.isNotEmpty()) {
+        Hint("Klappt HDMI oben nicht, ist es meist eins dieser Fenster des Beamers. Durchprobieren und mir sagen, welches das HDMI-Bild zeigt:")
+        for (w in windows) {
             SettingRow(
-                title = src.label,
-                description = if (src.exported) "OK: umschalten. Zurück zu Couchpotato mit der Home-Taste"
-                    else "Braucht „Gerät ausschalten (Standby)“ beim Sleep-Timer – darüber wird umgeschaltet",
-                value = "wechseln",
+                title = w.label.substringBefore(" · "),
+                description = w.label.substringAfter(" · ") + if (w.exported) "" else " · nur über ADB (Sleep-Timer „Gerät ausschalten“)",
+                value = "öffnen",
             ) {
-                if (!de.koeven.couchpotato.data.Inputs.open(context, src.key)) {
-                    android.widget.Toast.makeText(context, "Ging nicht – erst „Gerät ausschalten (Standby)“ einrichten", android.widget.Toast.LENGTH_LONG).show()
+                if (!de.koeven.couchpotato.data.Inputs.open(context, w.key)) {
+                    android.widget.Toast.makeText(context, "Lässt sich nicht öffnen" + if (w.exported) "" else " – erst „Gerät ausschalten (Standby)“ einrichten", android.widget.Toast.LENGTH_LONG).show()
                 }
             }
         }
