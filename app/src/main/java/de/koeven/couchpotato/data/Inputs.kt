@@ -31,14 +31,17 @@ object Inputs {
         val out = ArrayList<Source>()
         // 1. TV input framework
         val tim = runCatching { c.getSystemService(Context.TV_INPUT_SERVICE) as? TvInputManager }.getOrNull()
-        val tif = runCatching { tim?.tvInputList.orEmpty() }.getOrDefault(emptyList())
+        val all = runCatching { tim?.tvInputList.orEmpty() }.getOrDefault(emptyList())
             .filter { it.isPassthroughInput && runCatching { !it.isHidden(c) }.getOrDefault(true) }
-            .sortedBy { if (it.type == TvInputInfo.TYPE_HDMI) 0 else 1 }
-        for (i in tif) {
-            val label = runCatching { i.loadCustomLabel(c)?.toString() }.getOrNull()?.takeIf { it.isNotBlank() }
-                ?: runCatching { i.loadLabel(c).toString() }.getOrNull()?.takeIf { it.isNotBlank() }
-                ?: if (i.type == TvInputInfo.TYPE_HDMI) "HDMI" else "Eingang"
-            out += Source("input:tif:${i.id}", label)
+        fun name(i: TvInputInfo) = runCatching { i.loadCustomLabel(c)?.toString() }.getOrNull()?.takeIf { it.isNotBlank() }
+            ?: runCatching { i.loadLabel(c).toString() }.getOrNull()?.takeIf { it.isNotBlank() }
+        // a device seen over HDMI-CEC ("PlayStation 5") is a child of the port – the port itself is
+        // what can be opened; the device's name goes in brackets
+        val ports = all.filter { it.parentId == null }.sortedBy { name(it) ?: "" }
+        for (i in ports) {
+            val base = name(i) ?: if (i.type == TvInputInfo.TYPE_HDMI) "HDMI" else "Eingang"
+            val child = all.firstOrNull { it.parentId == i.id }?.let { name(it) }
+            out += Source("input:tif:${i.id}", if (child != null && child != base) "$base ($child)" else base)
         }
         // 2. the maker's source window
         if (out.isEmpty()) out += vendorWindows(c)
