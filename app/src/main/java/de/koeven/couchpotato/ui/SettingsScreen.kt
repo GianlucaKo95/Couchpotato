@@ -225,6 +225,7 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
                         Section.System -> {
                             AboutSection(state)
                             SubPage { DeviceSleepSection() }
+                            SubPage { InputSection() }
                             SubPage { CatalogSection(vm, state) { status = it } }
                         }
                     }

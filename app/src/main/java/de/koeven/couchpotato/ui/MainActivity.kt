@@ -77,6 +77,17 @@ class MainActivity : ComponentActivity() {
         const val RECENT_LAUNCH_MS = 3 * 60_000L
     }
 
+    /** The remote's source key (projectors): their own launcher switched to HDMI with it. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        if (event.keyCode == android.view.KeyEvent.KEYCODE_TV_INPUT || event.keyCode == android.view.KeyEvent.KEYCODE_TV_INPUT_HDMI_1) {
+            if (event.action == android.view.KeyEvent.ACTION_UP && !de.koeven.couchpotato.data.Inputs.openFirst(this)) {
+                android.widget.Toast.makeText(this, "Kein HDMI-Eingang gefunden – Einstellungen → System & Info", android.widget.Toast.LENGTH_LONG).show()
+            }
+            return true
+        }
+        return super.dispatchKeyEvent(event)
+    }
+
     override fun onResume() {
         super.onResume()
         de.koeven.couchpotato.data.ScreenTime.backInLauncher(this)   // kids: book the time spent in apps/player

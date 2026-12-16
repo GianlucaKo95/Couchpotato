@@ -61,10 +61,15 @@ object AppsRepository {
                 }
             }
         }
-        return found.map { (comp, label) ->
+        // HDMI & co.: the projector launcher's "Signalquelle" button
+        val inputs = runCatching { Inputs.find(context) }.getOrDefault(emptyList()).map { src ->
+            val short = if (src.label.length > 9) "HDMI" else src.label
+            AppEntry(packageName = src.key, label = "Beamer · ${src.label}", banner = extraBanner(short).asImageBitmap(), icon = null)
+        }
+        return (inputs + found.map { (comp, label) ->
             val bmp = extraBanner(label)
             AppEntry(packageName = comp, label = "Beamer · $label", banner = bmp.asImageBitmap(), icon = null)
-        }.also { extras = it }
+        }).also { extras = it }
     }
 
     /** A simple banner in Couchpotato's colours: petrol, a projector symbol, the name. */
@@ -163,6 +168,7 @@ object AppsRepository {
 
     fun launch(context: Context, pkg: String): Boolean {
         val pm = context.packageManager
+        if (pkg.startsWith("input:")) return Inputs.open(context, pkg)
         // projector settings tile: start that window directly
         android.content.ComponentName.unflattenFromString(pkg)?.takeIf { pkg.contains('/') }?.let { cn ->
             return runCatching {

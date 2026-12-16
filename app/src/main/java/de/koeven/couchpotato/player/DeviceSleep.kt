@@ -54,6 +54,10 @@ object DeviceSleep {
         }
     }
 
+    /** One shell command through the device's own ADB (only when set up), null if it failed. Blocking. */
+    fun run(c: Context, cmd: String): String? =
+        if (!enabled(c)) null else runCatching { shell(c.applicationContext, cmd, 10_000) }.getOrNull()
+
     /** Power button: standby. Runs in the background; nothing happens if it is not set up. */
     fun sleep(c: Context, done: () -> Unit = {}) {
         if (!enabled(c)) return done()

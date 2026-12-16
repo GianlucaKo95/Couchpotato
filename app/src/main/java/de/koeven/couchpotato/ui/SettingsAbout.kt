@@ -173,6 +173,32 @@ internal fun AboutSection(state: HomeState) {
 // Building blocks
 // =====================================================================================
 
+/** HDMI & co. on projectors: what Couchpotato found, and a way to switch. */
+@Composable
+internal fun InputSection() {
+    val context = LocalContext.current
+    val found = remember { de.koeven.couchpotato.data.Inputs.find(context, fresh = true) }
+    val info = remember { de.koeven.couchpotato.data.Inputs.describe(context) }
+    if (found.isEmpty() && android.os.Build.MANUFACTURER.equals("Amazon", true)) return   // Fire TV stick: no inputs
+    SectionTitle("Eingang (HDMI)", "Wechselt zum HDMI-Eingang des Beamers – auch mit der Quelle-Taste der Fernbedienung oder der Kachel „Beamer · HDMI“ bei den Apps")
+    if (found.isEmpty()) {
+        SettingRow(title = "HDMI-Eingang", description = info, value = "nicht gefunden") {}
+    } else {
+        for (src in found) {
+            SettingRow(
+                title = src.label,
+                description = if (src.exported) "OK: umschalten. Zurück zu Couchpotato mit der Home-Taste"
+                    else "Braucht „Gerät ausschalten (Standby)“ beim Sleep-Timer – darüber wird umgeschaltet",
+                value = "wechseln",
+            ) {
+                if (!de.koeven.couchpotato.data.Inputs.open(context, src.key)) {
+                    android.widget.Toast.makeText(context, "Ging nicht – erst „Gerät ausschalten (Standby)“ einrichten", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+}
+
 /** Sleep timer → the device's power button (smart projector: standby, lamp off). */
 @Composable
 internal fun DeviceSleepSection() {
