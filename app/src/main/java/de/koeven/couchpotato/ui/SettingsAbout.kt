@@ -248,7 +248,7 @@ internal fun DeviceSleepSection() {
     ) { if (on) pick(1) }
     SettingRow(
         title = "Gerät ausschalten (Standby)",
-        description = note ?: if (on) "An: der Beamer geht danach in Standby, wie mit der Power-Taste"
+        description = note ?: if (on) "An: der Beamer schaltet sich danach aus, wie mit „Ausschalten“ im Power-Menü"
             else "Aus: nur die Wiedergabe stoppt. Braucht einmalig „ADB über Netzwerk“ in den Entwickleroptionen des Beamers.",
         value = when { busy -> "warte auf Bestätigung …"; on -> "an"; else -> "aus" },
     ) {

@@ -63,7 +63,15 @@ object DeviceSleep {
         if (!enabled(c)) return done()
         val app = c.applicationContext
         Thread({
-            runCatching { shell(app, "input keyevent KEYCODE_POWER", 10_000) }
+            // A short press on the power button only opens the "Ausschalten / Neustart" menu on the
+            // HY200 (and only blanks the picture on others) – so switch off the way that menu does.
+            val out = runCatching { shell(app, "svc power shutdown 2>&1; echo rc=\$?", 10_000) }.getOrDefault("")
+            val refused = out.isBlank() || Regex("(?i)(error|denied|exception|not allowed|unknown)").containsMatchIn(out)
+            if (!refused) Thread.sleep(8_000)                   // still alive after this: it didn't work
+            // fallback: the power menu, then its top entry ("Ausschalten") – only if the device is still awake
+            runCatching {
+                shell(app, "input keyevent KEYCODE_POWER; sleep 2; dumpsys power | grep -q 'mWakefulness=Awake' && { input keyevent KEYCODE_DPAD_UP; input keyevent KEYCODE_DPAD_UP; input keyevent KEYCODE_DPAD_CENTER; }", 15_000)
+            }
             done()
         }, "device-sleep").apply { isDaemon = true; start() }
     }
