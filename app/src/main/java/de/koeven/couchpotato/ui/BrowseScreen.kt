@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
@@ -234,7 +235,7 @@ fun BrowseScreen(
         jumpToContent = false
     }
 
-    // while editing categories the way up into the top bar must stay open
+    // the way up from the list into the top bar (not while editing: then focus stays in the list)
     val topFocus = remember { FocusRequester() }
     val editPill = remember { FocusRequester() }
     Column(Modifier.fillMaxSize()) {
@@ -255,7 +256,14 @@ fun BrowseScreen(
             horizontalArrangement = Arrangement.spacedBy(28.dp),
         ) {
             // ---------------- categories ----------------
-            Column(Modifier.width(250.dp)) {
+            // while editing, focus can't leave the list (neither into the top bar nor to the titles)
+            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+            Column(
+                Modifier
+                    .width(250.dp)
+                    .focusProperties { exit = { if (editing) FocusRequester.Cancel else FocusRequester.Default } }
+                    .focusGroup(),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Kategorien",
@@ -266,7 +274,7 @@ fun BrowseScreen(
                     if (categories.orEmpty().isNotEmpty() && !kidMode) {
                         TabPill(
                             if (editing) "Fertig" else "Bearbeiten", selected = editing,
-                            Modifier.focusRequester(editPill).focusProperties { up = topFocus },
+                            Modifier.focusRequester(editPill).focusProperties { up = if (editing) FocusRequester.Cancel else topFocus },
                         ) {
                             if (editing) finishEditing() else editing = true
                         }
