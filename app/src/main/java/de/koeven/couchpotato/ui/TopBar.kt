@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.focus.onFocusChanged
@@ -57,6 +58,7 @@ fun TopBar(
     status: String? = null,
     activeIcon: String? = null,               // "search" / "settings"
     onStart: (() -> Unit)? = null,            // home overrides this (scroll to top)
+    activeFocus: androidx.compose.ui.focus.FocusRequester? = null,   // a screen's way up into the bar
 ) {
     val nav = LocalNav.current
     Row(
@@ -73,11 +75,12 @@ fun TopBar(
                 .aspectRatio(228f / 148f),
         )
         Spacer(Modifier.width(24.dp))
-        TabPill("Start", active == NavTab.Start) { (onStart ?: nav?.home)?.invoke() }
+        fun Modifier.mark(tab: NavTab) = if (activeFocus != null && active == tab) focusRequester(activeFocus) else this
+        TabPill("Start", active == NavTab.Start, Modifier.mark(NavTab.Start)) { (onStart ?: nav?.home)?.invoke() }
         if (showContentTabs) {
-            TabPill("Live-TV", active == NavTab.Live) { nav?.browse?.invoke(SearchEntry.KIND_LIVE) }
-            TabPill("Filme", active == NavTab.Movies) { nav?.browse?.invoke(SearchEntry.KIND_MOVIE) }
-            TabPill("Serien", active == NavTab.Series) { nav?.browse?.invoke(SearchEntry.KIND_SERIES) }
+            TabPill("Live-TV", active == NavTab.Live, Modifier.mark(NavTab.Live)) { nav?.browse?.invoke(SearchEntry.KIND_LIVE) }
+            TabPill("Filme", active == NavTab.Movies, Modifier.mark(NavTab.Movies)) { nav?.browse?.invoke(SearchEntry.KIND_MOVIE) }
+            TabPill("Serien", active == NavTab.Series, Modifier.mark(NavTab.Series)) { nav?.browse?.invoke(SearchEntry.KIND_SERIES) }
         }
         status?.let {
             Text("  $it", style = MaterialTheme.typography.labelMedium, color = CpColors.TextMuted)

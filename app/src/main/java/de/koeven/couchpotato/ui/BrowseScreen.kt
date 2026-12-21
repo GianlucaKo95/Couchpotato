@@ -34,6 +34,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -233,8 +234,12 @@ fun BrowseScreen(
         jumpToContent = false
     }
 
+    // while editing categories the way up into the top bar must stay open
+    val topFocus = remember { FocusRequester() }
+    val editPill = remember { FocusRequester() }
     Column(Modifier.fillMaxSize()) {
         TopBar(
+            activeFocus = topFocus,
             active = when (kind) {
                 SearchEntry.KIND_MOVIE -> NavTab.Movies
                 SearchEntry.KIND_SERIES -> NavTab.Series
@@ -259,7 +264,10 @@ fun BrowseScreen(
                         modifier = Modifier.weight(1f),
                     )
                     if (categories.orEmpty().isNotEmpty() && !kidMode) {
-                        TabPill(if (editing) "Fertig" else "Bearbeiten", selected = editing) {
+                        TabPill(
+                            if (editing) "Fertig" else "Bearbeiten", selected = editing,
+                            Modifier.focusRequester(editPill).focusProperties { up = topFocus },
+                        ) {
                             if (editing) finishEditing() else editing = true
                         }
                     }
@@ -267,10 +275,10 @@ fun BrowseScreen(
                 if (editing) {
                     val cats = categories.orEmpty()
                     Row(Modifier.padding(top = 10.dp)) {
-                        TabPill("Alle aus", false) {
+                        TabPill("Alle aus", false, Modifier.focusProperties { up = editPill }) {
                             vm.library.setCategoriesHidden(kind, cats.map { it.id }, hidden = true)
                         }
-                        TabPill("Alle an", false) {
+                        TabPill("Alle an", false, Modifier.focusProperties { up = editPill }) {
                             vm.library.setCategoriesHidden(kind, cats.map { it.id }, hidden = false)
                         }
                     }
@@ -400,6 +408,7 @@ fun BrowseScreen(
                         TabPill(
                             "Sortiert: " + when (sortMode) { 1 -> "A–Z"; 2 -> "Bewertung"; else -> "Neueste" },
                             selected = false,
+                            Modifier.focusProperties { up = topFocus },
                         ) {
                             sortMode = (sortMode + 1) % 3
                             vm.library.browseSort = sortMode
@@ -409,8 +418,8 @@ fun BrowseScreen(
                 Spacer(Modifier.height(12.dp))
 
                 BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }) {
-                    val posterCols = 8
-                    val liveCols = 5
+                    val posterCols = 4       // big enough to read from the sofa
+                    val liveCols = 3
                     val posterW = cellWidth(maxWidth, posterCols)
                     val liveW = cellWidth(maxWidth, liveCols)
                     val first = Modifier.focusRequester(firstTitle)
