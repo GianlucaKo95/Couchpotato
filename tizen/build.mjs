@@ -58,7 +58,7 @@ const buildNo = Number(version.split('.').pop()) || 0;
 writeFileSync(join(out, 'boot.js'), readFileSync('static/boot.js', 'utf8').replace('__BUILD__', String(buildNo)));
 cpSync('static/icon.png', join(out, 'icon.png'));
 for (let i = 0; i < 12; i++) cpSync(`../ios/Couchpotato/Assets.xcassets/Animal${i}.imageset/a.png`, join(out, 'img', `animal${i}.png`));
-for (const f of ['inter_400.ttf', 'inter_600.ttf', 'inter_700.ttf', 'baloo2_800.ttf']) cpSync(join('../app/src/main/res/font', f), join(out, 'fonts', f));
+for (const f of ['inter_400.ttf', 'inter_500.ttf', 'inter_600.ttf', 'inter_700.ttf', 'baloo2_800.ttf']) cpSync(join('../app/src/main/res/font', f), join(out, 'fonts', f));
 writeFileSync(join(out, 'config.xml'), readFileSync('static/config.xml', 'utf8').replace(/\$VERSION/g, version));
 for (const f of ['../FONT_LICENSE_Baloo2.txt', '../FONT_LICENSE_Inter.txt']) if (existsSync(f)) cpSync(f, join(out, f.slice(3)));
 
