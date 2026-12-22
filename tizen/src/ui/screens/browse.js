@@ -4,7 +4,7 @@ import { app } from '../app.js';
 import * as F from '../focus.js';
 import { model } from '../../core/model.js';
 import { MOVIE } from '../../core/catalog.js';
-import { posterCard, emptyState } from '../parts.js';
+import { posterCard, emptyState, holdMenu } from '../parts.js';
 import { openEntry } from './actions.js';
 import { K } from '../keys.js';
 
@@ -63,7 +63,10 @@ export class BrowseScreen {
         head,
         catBtn(null, 'Neu', 'cat-new'),
         catBtn('mylist', 'Meine Liste', 'cat-mylist'),
-        model.categories(this.kind).map((c) => catBtn(c.id, c.name, 'cat-' + c.id)),
+        model.categories(this.kind).map((c) => (kid ? catBtn(c.id, c.name, 'cat-' + c.id) : holdMenu(catBtn(c.id, c.name, 'cat-' + c.id), c.name, () => [
+          ['Kategorie ausblenden', () => { model.setHidden(this.kind, [c], true); app.toast(`„${c.name}“ ausgeblendet – zurück über Bearbeiten`); }],
+          ['Kategorien bearbeiten', () => this.toggleEdit()],
+        ]))),
       ];
     }
     const list = this.list;

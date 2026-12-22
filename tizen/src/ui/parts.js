@@ -3,6 +3,24 @@ import { h, icon } from './dom.js';
 import { model } from '../core/model.js';
 import { gate } from '../core/gate.js';
 import { local } from '../core/storage.js';
+import { app } from './app.js';
+
+/** Long OK on [el] opens a menu (actions computed when it opens). */
+export function holdMenu(el, title, actions) {
+  el.dataset.hold = '';
+  el.addEventListener('hold', () => app.menu(typeof title === 'function' ? title() : title, actions()));
+  return el;
+}
+
+/** "Meine Liste" for films and series. */
+export const listAction = (e) => (model.onList(e)
+  ? ['Von „Meine Liste“ entfernen', () => { model.toggleList(e); app.toast('Von „Meine Liste“ entfernt'); }]
+  : ['Zu „Meine Liste“ hinzufügen', () => { model.toggleList(e); app.toast('Zu „Meine Liste“ hinzugefügt'); }]);
+
+/** Favourite channels. */
+export const favAction = (c) => (model.isFavorite(c)
+  ? ['Aus Favoriten entfernen', () => { model.toggleFavorite(c); app.toast('Aus Favoriten entfernt'); }]
+  : ['Zu Favoriten hinzufügen', () => { model.toggleFavorite(c); app.toast('Zu Favoriten hinzugefügt'); }]);
 
 const allowedImages = new Set();
 
@@ -28,27 +46,29 @@ export function img(url, cls = '', fallback = null) {
 const initials = (name) => h('div.initials', null, String(name || '').trim());
 
 export function posterCard(e, onclick, fid) {
-  return h('button.poster.focusable', { dataset: { fid: fid || 'p-' + e.id }, onclick },
+  const el = h('button.poster.focusable', { dataset: { fid: fid || 'p-' + e.id }, onclick },
     img(e.image, 'poster-pic', initials(e.name)),
     model.onList(e) ? h('div.badge', null, icon('check')) : null,
     h('div.caption', null, e.name));
+  return holdMenu(el, e.name, () => [listAction(e), ['Details', onclick]]);
 }
 
 export function continueCard(p, onclick, fid) {
   const frac = p.duration > 0 ? Math.min(Math.max(p.position / p.duration, 0), 1) : 0;
   const remaining = p.duration > 0 ? Math.max(Math.round((p.duration - p.position) / 60), 1) : null;
-  return h('button.wide.focusable', { dataset: { fid: fid || 'c-' + p.item.key }, onclick },
+  return holdMenu(h('button.wide.focusable', { dataset: { fid: fid || 'c-' + p.item.key }, onclick },
     img(p.item.image, 'wide-pic', h('div.wide-ph', null, icon('film'))),
     frac > 0 ? h('div.progress', null, h('div.bar', { style: { width: (frac * 100).toFixed(1) + '%' } })) : null,
     h('div.caption', null, p.item.title),
-    h('div.sub', null, p.upNext ? 'Nächste Folge' : p.item.subtitle || (remaining ? `noch ${remaining} Min.` : '')));
+    h('div.sub', null, p.upNext ? 'Nächste Folge' : p.item.subtitle || (remaining ? `noch ${remaining} Min.` : ''))),
+  p.item.title, () => [['Aus „Weiterschauen“ entfernen', () => { model.hideContinue(p); app.toast('Aus „Weiterschauen“ entfernt'); }]]);
 }
 
 export function channelCard(c, onclick, fid, now) {
-  return h('button.channel.focusable', { dataset: { fid: fid || 'ch-' + c.id }, onclick },
+  return holdMenu(h('button.channel.focusable', { dataset: { fid: fid || 'ch-' + c.id }, onclick },
     h('div.logo-tile', null, img(c.logo, 'logo-pic', h('div.ch-name', null, c.name))),
     h('div.caption', null, c.name),
-    now ? h('div.sub', null, now) : null);
+    now ? h('div.sub', null, now) : null), c.name, () => [favAction(c)]);
 }
 
 /** A titled horizontal row. */

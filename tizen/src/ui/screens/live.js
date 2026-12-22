@@ -8,7 +8,7 @@ import { model, liveItem } from '../../core/model.js';
 import { LIVE } from '../../core/catalog.js';
 import { engine } from '../engine.js';
 import { player } from '../player.js';
-import { img, emptyState } from '../parts.js';
+import { img, emptyState, holdMenu, favAction } from '../parts.js';
 import { hhmm, isNow, progressOf } from '../../core/epg.js';
 import { local } from '../../core/storage.js';
 
@@ -65,7 +65,7 @@ export class LiveScreen {
     h('div.chrow-logo', null, img(c.logo, 'logo-pic', h('div.ch-name.small', null, c.name))),
     h('div.chrow-text', null, h('div.chrow-name', null, c.name, model.isFavorite(c) ? icon('star', 'fav') : null), now ? h('div.chrow-now', null, now.title) : null));
     btn.addEventListener('focused', () => this.focusChannel(c));
-    return btn;
+    return holdMenu(btn, c.name, () => [favAction(c)]);
   }
 
   previewPanel() {

@@ -3,7 +3,7 @@ import { h, clear, icon, clock } from '../dom.js';
 import { app } from '../app.js';
 import { model, movieItem, isFinished } from '../../core/model.js';
 import { episodeItem, seasonsOf } from '../../core/titles.js';
-import { img, button } from '../parts.js';
+import { img, button, holdMenu } from '../parts.js';
 import { playMovie, playEpisode } from './actions.js';
 
 function facts(e, extra) {
@@ -108,11 +108,22 @@ export class SeriesScreen {
     const p = model.progress(episodeItem(s, ep).key);
     const frac = p && p.duration > 0 && !p.upNext ? Math.min(p.position / p.duration, 1) : 0;
     const done = watched.has(String(ep.id));
-    return h('button.episode.focusable', { dataset: { fid: 'ep-' + ep.id }, onclick: () => playEpisode(s, ep, false) },
+    const seasonIds = s.episodes.filter((x) => x.season === ep.season).map((x) => x.id);
+    const before = s.episodes.slice(0, s.episodes.findIndex((x) => x.id === ep.id) + 1).map((x) => x.id);
+    const seasonSeen = seasonIds.every((id) => watched.has(String(id)));
+    const mark = (ids, on) => () => { model.setWatched(s.id, ids, on); app.refresh(); };
+    return holdMenu(h('button.episode.focusable', { dataset: { fid: 'ep-' + ep.id }, onclick: () => playEpisode(s, ep, false) },
       h('div.ep-pic', null, img(ep.image || s.cover, 'wide-pic'), frac > 0 ? h('div.progress', null, h('div.bar', { style: { width: (frac * 100).toFixed(1) + '%' } })) : null),
       h('div.ep-text', null,
         h('div.ep-title', null, `${ep.number}. ${ep.title}`, done ? icon('check', 'done') : null),
         h('div.ep-sub', null, [ep.duration ? Math.round(ep.duration / 60) + ' Min.' : null, p && !p.upNext && p.position > 10 ? 'bei ' + clock(p.position) : null].filter(Boolean).join(' · ')),
-        ep.plot ? h('div.ep-plot', null, ep.plot) : null));
+        ep.plot ? h('div.ep-plot', null, ep.plot) : null)),
+    `${ep.number}. ${ep.title}`, () => [
+      ['Abspielen', () => playEpisode(s, ep, false)],
+      ['Von vorne abspielen', () => playEpisode(s, ep, true)],
+      done ? ['Als ungesehen markieren', mark([ep.id], false)] : ['Als gesehen markieren', mark([ep.id], true)],
+      ['Bis hier alles als gesehen markieren', mark(before, true)],
+      seasonSeen ? [`Staffel ${ep.season} als ungesehen markieren`, mark(seasonIds, false)] : [`Staffel ${ep.season} als gesehen markieren`, mark(seasonIds, true)],
+    ]);
   }
 }

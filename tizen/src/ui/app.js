@@ -25,6 +25,7 @@ class App {
     this.toastEl = h('div.toast');
     clear(this.root).append(this.topbar, this.main, this.toastEl);
     document.addEventListener('keydown', (ev) => this.onKeyDown(ev), true);
+    document.addEventListener('keyup', (ev) => this.onKeyUp(ev), true);
     let pending = null;
     model.on(() => {
       // many small changes in a row (a sync, a save) → one refresh
@@ -172,9 +173,51 @@ class App {
     this.toastTimer = setTimeout(() => this.toastEl.classList.remove('show'), ms);
   }
 
+  /** Long-press menu: a short list of actions, like the Fire TV's context menu. */
+  menu(title, actions) {
+    let d;
+    const list = actions.filter(Boolean);
+    d = this.dialog([
+      h('h2', null, title),
+      list.map(([label, fn], i) => h('button.option.focusable', {
+        dataset: { autofocus: i === 0 ? '' : null }, onclick: () => { d.close(); fn(); },
+      }, label)),
+      h('button.option.focusable', { onclick: () => d.close() }, 'Abbrechen'),
+    ], { cls: 'menu' });
+    return d;
+  }
+
   // MARK: keys
+  /**
+   * OK on elements with a long-press menu (data-hold): a short press clicks on release, holding it
+   * for 0.6 s opens the menu. Everything else clicks right away as before.
+   */
+  pressOk(el) {
+    if (!el) return;
+    if (el.dataset.hold == null) { el.click(); return; }
+    if (this.holding) return;                       // key repeat while held
+    this.holding = { el, fired: false };
+    this.holdTimer = setTimeout(() => {
+      const hd = this.holding;
+      if (!hd) return;
+      hd.fired = true;
+      hd.el.dispatchEvent(new CustomEvent('hold'));
+    }, 600);
+  }
+
+  onKeyUp(ev) {
+    if (keyOf(ev) !== K.ENTER || !this.holding) return;
+    const hd = this.holding;
+    this.holding = null;
+    clearTimeout(this.holdTimer);
+    ev.preventDefault();
+    if (!hd.fired && hd.el.isConnected) hd.el.click();
+  }
+
   onKeyDown(ev) {
     const code = keyOf(ev);
+    // OK still held (key repeat): neither click the menu that just opened nor anything else
+    if (this.holding && code === K.ENTER) { ev.preventDefault(); return; }
     const t = ev.target;
     // typing in a text field: the TV's keyboard owns the keys until it is closed
     if (t && t.tagName === 'INPUT') {
@@ -220,8 +263,7 @@ class App {
       case K.UP: F.move('up'); return true;
       case K.DOWN: F.move('down'); return true;
       case K.ENTER: {
-        const el = F.focused();
-        if (el) el.click();
+        this.pressOk(F.focused());
         return true;
       }
       default: return false;

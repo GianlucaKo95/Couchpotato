@@ -508,6 +508,15 @@ export class Model {
     }
   }
 
+  /** Marks episodes as seen / unseen (long OK on an episode). */
+  setWatched(seriesId, ids, on) {
+    const file = 'watched' + this.profile.suffix, wkey = 's:' + seriesId;
+    const set = this.data.stringSet(file, wkey);
+    for (const id of ids) { if (on) set.add(String(id)); else set.delete(String(id)); }
+    this.data.setStringSet(file, wkey, set);
+    this.syncSoon();
+  }
+
   watchedEpisodes(seriesId) { return this.data.stringSet('watched' + this.profile.suffix, 's:' + seriesId); }
 
   longMap(file) {
