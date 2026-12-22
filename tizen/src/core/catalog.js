@@ -88,7 +88,8 @@ export class CatalogStore {
     let n = 0;
     for (const [kind, action] of steps) {
       if (onStep) onStep(++n, 6);
-      categories[kind] = (await client.categories(action)).map((c) => ({ id: c.id, name: display(c.name) }));
+      // category names stay as the provider sends them ("BE: Sport", "DE: Sport") – like on Fire TV and iPhone
+      categories[kind] = (await client.categories(action)).map((c) => ({ id: c.id, name: String(c.name || '').trim() }));
     }
     const entries = [];
     const lists = [[MOVIE, 'get_vod_streams', 'stream_id', 'stream_icon'], [SERIES, 'get_series', 'series_id', 'cover'], [LIVE, 'get_live_streams', 'stream_id', 'stream_icon']];
@@ -135,7 +136,7 @@ function parseCategories(raw) {
   try {
     const o = JSON.parse(raw);
     const out = {};
-    for (const k of [MOVIE, SERIES, LIVE]) out[k] = (o[k] || []).map((c) => ({ id: str(c.id), name: display(str(c.name) || str(c.id)) })).filter((c) => c.id);
+    for (const k of [MOVIE, SERIES, LIVE]) out[k] = (o[k] || []).map((c) => ({ id: str(c.id), name: (str(c.name) || str(c.id)).trim() })).filter((c) => c.id);
     return out;
   } catch (e) {
     return { m: [], s: [], l: [] };
