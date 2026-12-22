@@ -122,7 +122,22 @@ export class CatalogStore {
     await big.set('catalog_v3.tsv', text);
     await big.set('categories_v3.json', JSON.stringify(categories));
     local.set('catalog.at', Date.now());
+    local.set('catalog.rawCats', 1);
     return { entries: parseTSV(text), categories, fetchedAt: Date.now() };
+  }
+
+  /**
+   * Category names only (3 requests): older versions saved them shortened ("Sport" instead of
+   * "BE: Sport"); this brings back the provider's names without reloading the whole catalogue.
+   */
+  async refreshCategories(client) {
+    const categories = {};
+    for (const [kind, action] of [[MOVIE, 'get_vod_categories'], [SERIES, 'get_series_categories'], [LIVE, 'get_live_categories']]) {
+      categories[kind] = (await client.categories(action)).map((c) => ({ id: c.id, name: String(c.name || '').trim() }));
+    }
+    await big.set('categories_v3.json', JSON.stringify(categories));
+    local.set('catalog.rawCats', 1);
+    return categories;
   }
 
   async clear() {

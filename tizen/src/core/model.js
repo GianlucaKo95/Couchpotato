@@ -123,7 +123,7 @@ export class Model {
     if (c) this.setCatalog(c);
     this.emit();
     if (this.household.linked) this.syncNow(true);
-    this.refreshCatalog(false);
+    this.refreshCatalog(false).then(() => this.fixCategoryNames());
     setInterval(() => this.household.linked && this.syncNow(true), 10 * 60e3);
     setInterval(() => this.refreshCatalog(false), 60 * 60e3);
   }
@@ -166,6 +166,18 @@ export class Model {
   }
 
   // MARK: catalogue (6 requests, at most every 24 hours)
+  /** Once after the update: category names as the provider sends them again ("BE: Sport"). */
+  async fixCategoryNames() {
+    const client = this.client;
+    if (!client || this.demoOnly || this.catalogBusy || !this.catalog.entries.length || local.get('catalog.rawCats', 0)) return;
+    try {
+      const cats = await this.catalogStore.refreshCategories(new XtreamClient(this.login, true));
+      this.catalog = Object.assign({}, this.catalog, { categories: cats });
+      this.memo.clear();
+      this.emit();
+    } catch (e) { /* next start */ }
+  }
+
   async refreshCatalog(force) {
     const client = this.client;
     if (!client || this.catalogBusy) return;
