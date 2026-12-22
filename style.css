@@ -332,3 +332,6 @@ body.playing .toast { z-index: 60; }
 
 /* blue key in the player: what the TV's player reports */
 .diag { position: absolute; left: 60px; top: 60px; max-width: 1500px; padding: 24px 30px; border-radius: 16px; background: rgba(0, 0, 0, .82); color: #fff; font-size: 22px; line-height: 1.45; z-index: 70; font-family: monospace; word-break: break-all; }
+/* long OK: context menu */
+.dialog.menu { min-width: 640px; max-width: 900px; padding: 46px 50px; }
+.dialog.menu h2 { margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
