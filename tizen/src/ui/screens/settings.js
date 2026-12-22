@@ -14,7 +14,7 @@ import { field, toggle, action, choice, askPin, section } from '../widgets.js';
 
 const PAGES = [
   ['iptv', 'IPTV-Zugang'], ['household', 'Haushalt'], ['profiles', 'Profile'], ['categories', 'Kategorien'],
-  ['playback', 'Wiedergabe'], ['parents', 'Kinder & PIN'], ['about', 'Info'],
+  ['playback', 'Wiedergabe'], ['parents', 'Kinder & PIN'], ['about', 'Info & Updates'],
 ];
 const KIND_NAMES = { [MOVIE]: 'Filme', [SERIES]: 'Serien', [LIVE]: 'Live TV' };
 const when = (t) => (t ? new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nie');
@@ -285,9 +285,14 @@ export class SettingsScreen {
 
   // MARK: about
   about() {
-    return section('Info',
-      h('p', null, `Couchpotato für Samsung · Version ${CONFIG.version}`),
-      SELF_UPDATE ? action('Nach Updates suchen', async () => {
+    const canUpdate = SELF_UPDATE && (window.__cpBoot || {}).bundled > 0;
+    return section('Info & Updates',
+      h('p', null, `Couchpotato für Samsung · Version ${CONFIG.version}` + (runningBuild() ? ` (Build ${runningBuild()})` : '')),
+      action('Nach Updates suchen', async () => {
+        if (!canUpdate) {
+          await app.confirm('Kein automatisches Update', 'Diese Installation ist zu alt, um sich selbst zu aktualisieren. Installiere einmal die neueste Version (couchpotato.wgt aus dem letzten „tizen“-Release) – danach geht es hier per Knopfdruck.', 'OK', null);
+          return;
+        }
         app.toast('Suche nach Updates …');
         const r = await checkForUpdate();
         if (r.state === 'current') app.toast('Du hast die neueste Version');
@@ -296,8 +301,8 @@ export class SettingsScreen {
           model.data.flush();
           location.reload();
         }
-      }, { fid: 'update' }) : null,
-      SELF_UPDATE && runningBuild() > (window.__cpBoot || {}).bundled ? action('Zur installierten Version zurück', async () => {
+      }, { fid: 'update', sub: canUpdate ? 'Lädt die neueste Version und startet die App neu' : 'Nur nach einer Neuinstallation möglich' }),
+      canUpdate && runningBuild() > (window.__cpBoot || {}).bundled ? action('Zur installierten Version zurück', async () => {
         if (!(await app.confirm('Zurück zur installierten Version?', 'Die geladene Version wird gelöscht. Die App startet neu.', 'Zurücksetzen'))) return;
         resetToInstalled();
         model.data.flush();
