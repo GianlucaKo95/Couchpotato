@@ -1,10 +1,11 @@
 import Foundation
 
 /// Display clean-up for provider names, like on the TVs: "DE: Das Erste", "|DE| Das Erste",
-/// "[DE] Das Erste", "DE - HD - Das Erste" → "Das Erste". Only known tags are removed.
+/// "[DE] Das Erste", "DE - HD - Das Erste" → "Das Erste". Only known tags (countries, languages, quality, platforms) are removed.
 enum Names {
     private static let tags =
         "DE|GER|DEU|GERMAN|AT|CH|EN|ENG|UK|US|USA|FR|IT|ES|NL|PL|TR|RU|AR|EX|EU|MULTI|DUAL|" +
+        "BE|BEL|NL|NED|LU|DK|DAN|SE|SWE|NO|NOR|FI|FIN|IS|IE|PT|POR|BR|ES|ESP|IT|ITA|FR|FRA|GR|GRE|CY|MT|PL|POL|CZ|CZE|SK|SVK|HU|HUN|RO|ROM|BG|BUL|AL|ALB|XK|KS|RS|SRB|HR|CRO|BA|BIH|SI|SLO|MK|MKD|ME|EXYU|EX-YU|YU|LT|LV|EE|UA|UKR|BY|RUS|TUR|AZ|GE|AM|KZ|IL|IR|IQ|KU|KUR|ARA|ARAB|AF|AFR|IN|IND|PK|PAK|BD|CN|JP|KR|TH|VN|PH|ID|MY|CA|MX|LAT|LATINO|AU|NZ|ZA|NG|EG|MA|DZ|TN|SA|AE|QA|" +
         "4K|UHD|FHD|HD|SD|HEVC|NF|NETFLIX|AMZ|AMAZON|PRIME|DSNP|DISNEY|SKY|ATV|APPLE|HBO|MAX|VOD|SERIE|SERIES|FILM|MOVIE|KIDS"
 
     private static let leading = try! NSRegularExpression(
