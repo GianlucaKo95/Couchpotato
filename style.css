@@ -338,3 +338,10 @@ body.playing .toast { z-index: 60; }
 .dialog.menu { min-width: 640px; max-width: 900px; padding: 46px 50px; }
 .dialog.menu h2 { margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .grid > .poster.focused { transform: scale(1.16); z-index: 3; }
+/* settings menu: groups and a status line under each page (like on Fire TV) */
+.menu-group { color: #9AA3A6; font-size: 24px; margin: 26px 26px 8px; }
+.menu-group:first-child { margin-top: 0; }
+.cat.nav { white-space: normal; }
+.nav-label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav-sum { display: block; font-size: 24px; color: #9AA3A6; font-weight: 400; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cat.nav.focused .nav-sum { color: #1B1408; }
