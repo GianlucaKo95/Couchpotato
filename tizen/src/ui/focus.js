@@ -1,6 +1,12 @@
 // Spatial navigation for the remote: arrows move to the nearest focusable element in that direction.
 // Rows (data-row) remember their last item, so going up and down between rows feels like on the TVs.
+//
+// Focus zones (data-zone="bar" | "side" | "content" …) are the fixed areas of a screen – the same
+// rules as on Fire TV (FocusZones.kt):
+//  - entering a zone from another one goes back to the element that was focused there last;
+//  - a zone marked data-lock keeps the focus inside (categories while editing them).
 const remembered = new Map();
+const zoneMemory = new Map();
 let current = null;
 let layer = null; // the element that currently owns the focus (a screen or a dialog)
 
@@ -26,6 +32,8 @@ export function focus(el, opts = {}) {
   el.classList.add('focused');
   const row = el.closest('[data-row]');
   if (row) remembered.set(row.dataset.row, el.dataset.fid || null);
+  const zone = el.closest('[data-zone]');
+  if (zone && el.dataset.fid) zoneMemory.set(zone.dataset.zone, el.dataset.fid);
   if (!opts.noScroll) reveal(el);
   el.dispatchEvent(new CustomEvent('focused'));
 }
@@ -40,7 +48,8 @@ export function restore(fid, root = layer) {
 
 export function move(dir) {
   const from = focused();
-  const list = candidates();
+  const lock = from && from.closest('[data-zone][data-lock]');
+  const list = lock ? candidates().filter((x) => lock.contains(x)) : candidates();
   if (!from || !list.includes(from)) { if (list[0]) focus(list[0]); return !!list[0]; }
   const a = from.getBoundingClientRect();
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
@@ -61,6 +70,13 @@ export function move(dir) {
     if (score < bestScore) { bestScore = score; best = el; }
   }
   if (!best) return false;
+  // entering another zone: back to where the focus was there last
+  const toZone = best.closest('[data-zone]');
+  if (toZone && toZone !== (from.closest('[data-zone]'))) {
+    const fid = zoneMemory.get(toZone.dataset.zone);
+    const again = fid && list.find((x) => x.dataset.fid === fid && toZone.contains(x));
+    if (again) { focus(again); return true; }
+  }
   // entering another row: back to the item that was focused there last
   if (dir === 'up' || dir === 'down') {
     const row = best.closest('[data-row]');

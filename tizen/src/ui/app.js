@@ -20,7 +20,7 @@ class App {
 
   init(factories) {
     this.factories = factories;
-    this.topbar = h('header.topbar');
+    this.topbar = h('header.topbar', { dataset: { zone: 'bar' } });
     this.main = h('main.screen-host');
     this.toastEl = h('div.toast');
     clear(this.root).append(this.topbar, this.main, this.toastEl);

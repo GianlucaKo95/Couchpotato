@@ -164,7 +164,8 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
             }
             add("Als kleines Fenster weiterlaufen", D.ic_pl_pip) { hideMenu(); a.floatAway() }
         }
-        add("Ton: ${a.soundLabel}", D.ic_pl_sound) { page = 1; fillMenu(); menu.getChildAt(1)?.requestFocus() }
+        // "Ton über" (device or Sonos rooms) only where the device can reach Sonos – DeviceFeatures.kt
+        if (de.koeven.couchpotato.ui.DeviceFeatures.sonos.available(a)) add("Ton: ${a.soundLabel}", D.ic_pl_sound) { page = 1; fillMenu(); menu.getChildAt(1)?.requestFocus() }
         add("Sleep-Timer: ${a.sleep.label() ?: "aus"}", D.ic_pl_sleep) { a.cycleSleep() }
         add("Schließen", D.ic_pl_close) { hideMenu() }
     }

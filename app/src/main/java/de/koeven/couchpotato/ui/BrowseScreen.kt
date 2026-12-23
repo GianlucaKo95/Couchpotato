@@ -34,7 +34,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.composed
 import androidx.compose.ui.focus.FocusRequester
@@ -235,12 +234,12 @@ fun BrowseScreen(
         jumpToContent = false
     }
 
-    // the way up from the list into the top bar (not while editing: then focus stays in the list)
-    val topFocus = remember { FocusRequester() }
+    // two focus zones under the top bar: categories (locked while editing) and titles – FocusZones.kt
+    val zones = rememberFocusZones()
     val editPill = remember { FocusRequester() }
     Column(Modifier.fillMaxSize()) {
         TopBar(
-            activeFocus = topFocus,
+            activeFocus = zones.bar,
             active = when (kind) {
                 SearchEntry.KIND_MOVIE -> NavTab.Movies
                 SearchEntry.KIND_SERIES -> NavTab.Series
@@ -257,13 +256,7 @@ fun BrowseScreen(
         ) {
             // ---------------- categories ----------------
             // while editing, focus can't leave the list (neither into the top bar nor to the titles)
-            @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-            Column(
-                Modifier
-                    .width(250.dp)
-                    .focusProperties { exit = { if (editing) FocusRequester.Cancel else FocusRequester.Default } }
-                    .focusGroup(),
-            ) {
+            Column(Modifier.width(250.dp).focusZone(zones, locked = editing)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Kategorien",
@@ -274,7 +267,7 @@ fun BrowseScreen(
                     if (categories.orEmpty().isNotEmpty() && !kidMode) {
                         TabPill(
                             if (editing) "Fertig" else "Bearbeiten", selected = editing,
-                            Modifier.focusRequester(editPill).focusProperties { up = if (editing) FocusRequester.Cancel else topFocus },
+                            Modifier.focusRequester(editPill),
                         ) {
                             if (editing) finishEditing() else editing = true
                         }
@@ -385,7 +378,7 @@ fun BrowseScreen(
             }
 
             // ---------------- titles ----------------
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).focusZone(zones)) {
                 val selectedCat = categories.orEmpty().firstOrNull { it.id == selectedId }
                 val total = when (val c = content) {
                     is BrowseContent.Movies -> c.items.size
@@ -416,7 +409,6 @@ fun BrowseScreen(
                         TabPill(
                             "Sortiert: " + when (sortMode) { 1 -> "A–Z"; 2 -> "Bewertung"; else -> "Neueste" },
                             selected = false,
-                            Modifier.focusProperties { up = topFocus },
                         ) {
                             sortMode = (sortMode + 1) % 3
                             vm.library.browseSort = sortMode

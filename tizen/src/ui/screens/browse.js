@@ -71,14 +71,15 @@ export class BrowseScreen {
     }
     const list = this.list;
     const items = list.slice(0, this.shown);
-    const grid = h('div.vscroll.grid-scroll', { dataset: { sid: 'grid-' + this.kind, pad: '140' } },
+    const grid = h('div.vscroll.grid-scroll', { dataset: { sid: 'grid-' + this.kind, pad: '140', zone: 'content' } },
       h('h1.grid-title', null, this.title()),
       items.length ? h('div.grid', null, items.map((e, i) => {
         const card = posterCard(e, () => openEntry(e), 'g-' + e.id);
         if (i >= items.length - 8 && items.length < list.length) card.addEventListener('focused', () => this.more());
         return card;
       })) : emptyState(model.catalog.entries.length ? 'Hier ist nichts' : 'Noch kein Katalog', model.status || null));
-    this.side = h('aside.vscroll.cats', { dataset: { sid: 'cats-' + this.kind + (this.editing ? '-e' : ''), pad: '200' } }, side);
+    // focus zone "side"; locked while editing (FocusZones: the focus stays in the list)
+    this.side = h('aside.vscroll.cats', { dataset: { sid: 'cats-' + this.kind + (this.editing ? '-e' : ''), pad: '200', zone: 'side-' + this.kind, lock: this.editing ? '' : null } }, side);
     el.append(this.side, grid);
   }
 
@@ -88,16 +89,10 @@ export class BrowseScreen {
     F.restore('cats-edit', this.side);
   }
 
-  /** While editing the focus stays in the category list – no way into the top bar or the posters. */
+  /** Back while editing ends editing (the focus itself is kept in the list by the locked zone). */
   onKey(code) {
-    if (!this.editing) return false;
-    if (code === K.BACK) { this.toggleEdit(); return true; }
-    const dir = { [K.UP]: 'up', [K.DOWN]: 'down', [K.LEFT]: 'left', [K.RIGHT]: 'right' }[code];
-    if (!dir) return false;
-    const before = F.getLayer();
-    F.setLayer(this.side);
-    try { F.move(dir); } finally { F.setLayer(before); }
-    return true;
+    if (this.editing && code === K.BACK) { this.toggleEdit(); return true; }
+    return false;
   }
 
   title() {

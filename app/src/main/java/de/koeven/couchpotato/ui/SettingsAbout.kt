@@ -179,7 +179,6 @@ internal fun InputSection() {
     val context = LocalContext.current
     val found = remember { de.koeven.couchpotato.data.Inputs.find(context, fresh = true) }
     val info = remember { de.koeven.couchpotato.data.Inputs.describe(context) }
-    if (found.isEmpty() && android.os.Build.MANUFACTURER.equals("Amazon", true)) return   // Fire TV stick: no inputs
     SectionTitle("Eingang (HDMI)", "Wechselt zum HDMI-Eingang des Beamers – auch mit der Quelle-Taste der Fernbedienung oder der Kachel „Beamer · HDMI“ bei den Apps")
     if (found.isEmpty()) {
         SettingRow(title = "HDMI-Eingang", description = info, value = "nicht gefunden") {}

@@ -44,10 +44,10 @@ export class SettingsScreen {
     const el = clear(this.el);
     el.className = 'screen settings';
     el.append(
-      h('aside.settings-menu', null, PAGES.map(([id, label]) => h('button.cat.focusable', {
+      h('aside.settings-menu', { dataset: { zone: 'settings-menu' } }, PAGES.map(([id, label]) => h('button.cat.focusable', {
         class: this.page === id ? 'on' : '', dataset: { fid: 'page-' + id }, onclick: () => this.open(id),
       }, label))),
-      h('div.vscroll.settings-body', { dataset: { sid: 'sb-' + this.page, pad: '180' } }, this.body()));
+      h('div.vscroll.settings-body', { dataset: { sid: 'sb-' + this.page, pad: '180', zone: 'settings-body' } }, this.body()));
   }
 
   renderKid() {
