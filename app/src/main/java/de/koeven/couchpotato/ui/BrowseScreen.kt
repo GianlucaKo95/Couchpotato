@@ -74,7 +74,7 @@ private sealed interface BrowseMenu {
     data class Channel(val channel: LiveChannel) : BrowseMenu
 }
 
-private val GridGap = 14.dp
+private val GridGap = 20.dp
 
 /**
  * "Mediathek" (design B): categories on the left with their number of titles,
@@ -445,6 +445,7 @@ fun BrowseScreen(
                                         title = movie.name,
                                         image = movie.image,
                                         width = posterW,
+                                        big = true,
                                         modifier = (if (i == 0) first else Modifier).tileFocus("m:${movie.id}"),
                                         onClick = { onOpenMovie(movie.id, movie.name) },
                                     )
@@ -460,6 +461,7 @@ fun BrowseScreen(
                                         title = series.name,
                                         image = series.image,
                                         width = posterW,
+                                        big = true,
                                         modifier = (if (i == 0) first else Modifier).tileFocus("s:${series.id}"),
                                         onClick = { onOpenSeries(series.id, series.name) },
                                     )
@@ -529,7 +531,7 @@ fun BrowseScreen(
 }
 
 private fun cellWidth(total: Dp, columns: Int): Dp =
-    (total - GridGap * (columns - 1) - 8.dp) / columns
+    (total - GridGap * (columns - 1) - 24.dp) / columns
 
 @Composable
 private fun TitleGrid(
@@ -540,7 +542,8 @@ private fun TitleGrid(
         columns = GridCells.Fixed(columns),
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(18.dp),
-        contentPadding = PaddingValues(top = 6.dp, bottom = 48.dp, end = 8.dp, start = 2.dp),
+        // room for the focused poster growing by 10 % (it must not be cut off at the edges)
+        contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp, end = 12.dp, start = 12.dp),
         content = content,
     )
 }

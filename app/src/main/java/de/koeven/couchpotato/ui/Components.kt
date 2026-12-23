@@ -68,13 +68,13 @@ internal val ControlShape = RoundedCornerShape(10.dp)
 /** Design B: focused tile gets a light frame and grows a little. */
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun cardBorder() = CardDefaults.border(
-    focusedBorder = Border(border = BorderStroke(3.dp, CpColors.Text), inset = 0.dp, shape = CardShape),
+internal fun cardBorder(gold: Boolean = false) = CardDefaults.border(
+    focusedBorder = Border(border = BorderStroke(if (gold) 4.dp else 3.dp, if (gold) CpColors.Accent else CpColors.Text), inset = 0.dp, shape = CardShape),
 )
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun cardScale() = CardDefaults.scale(focusedScale = 1.06f)
+internal fun cardScale(focused: Float = 1.06f) = CardDefaults.scale(focusedScale = focused)
 
 /**
  * The focused tile lifts off the background: a soft dark shadow under it. Drawn only for the
@@ -220,6 +220,7 @@ fun PosterCard(
     modifier: Modifier = Modifier,
     width: Dp = PosterWidth,
     onLongClick: (() -> Unit)? = null,
+    big: Boolean = false,                 // Filme/Serien grid: grows more and gets the gold frame
 ) {
     var focused by remember { mutableStateOf(false) }
     Column(Modifier.width(width)) {
@@ -232,8 +233,8 @@ fun PosterCard(
                 .onFocusChanged { focused = it.isFocused }
                 .glowFrom(image),
             shape = CardDefaults.shape(CardShape),
-            border = cardBorder(),
-            scale = cardScale(),
+            border = cardBorder(gold = big),
+            scale = cardScale(if (big) 1.1f else 1.06f),
             glow = cardGlow(),
         ) {
             Box(Modifier.fillMaxSize().background(CpColors.SurfaceHigh)) {
