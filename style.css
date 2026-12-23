@@ -335,3 +335,4 @@ body.playing .toast { z-index: 60; }
 /* long OK: context menu */
 .dialog.menu { min-width: 640px; max-width: 900px; padding: 46px 50px; }
 .dialog.menu h2 { margin-bottom: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid > .poster.focused { transform: scale(1.09); }
