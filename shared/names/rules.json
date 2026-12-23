@@ -1,0 +1,5 @@
+{
+  "_comment": "Name clean-up rules for all three apps – generated into Names code by shared/generate.mjs. Titles and channel names lose a leading tag ('DE: ', '|DE| ', '[DE] ', '4K - '); category names are never shortened, so 'DE: Sport' and 'BE: Sport' stay apart. Only these tags count as tags, so real titles like 'CSI: Miami' stay intact.",
+  "tags": ["DE", "GER", "DEU", "GERMAN", "AT", "CH", "EN", "ENG", "UK", "US", "USA", "FR", "IT", "ES", "NL", "PL", "TR", "RU", "AR", "EX", "EU", "MULTI", "DUAL",
+           "4K", "UHD", "FHD", "HD", "SD", "HEVC", "NF", "NETFLIX", "AMZ", "AMAZON", "PRIME", "DSNP", "DISNEY", "SKY", "ATV", "APPLE", "HBO", "MAX", "VOD", "SERIE", "SERIES", "FILM", "MOVIE", "KIDS"]
+}

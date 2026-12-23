@@ -3,9 +3,7 @@ import Foundation
 /// Display clean-up for provider names, like on the TVs: "DE: Das Erste", "|DE| Das Erste",
 /// "[DE] Das Erste", "DE - HD - Das Erste" → "Das Erste". Only known tags are removed.
 enum Names {
-    private static let tags =
-        "DE|GER|DEU|GERMAN|AT|CH|EN|ENG|UK|US|USA|FR|IT|ES|NL|PL|TR|RU|AR|EX|EU|MULTI|DUAL|" +
-        "4K|UHD|FHD|HD|SD|HEVC|NF|NETFLIX|AMZ|AMAZON|PRIME|DSNP|DISNEY|SKY|ATV|APPLE|HBO|MAX|VOD|SERIE|SERIES|FILM|MOVIE|KIDS"
+    private static let tags = NameTags.pattern   // shared/names/rules.json, tested against shared/names/*.tsv
 
     private static let leading = try! NSRegularExpression(
         pattern: #"^\s*(?:\|[^|]{1,14}\||\[[^\]]{1,14}]|\((?:\#(tags))\)|(?:\#(tags))(?:\s*[:|]\s*|\s+-\s+|\s+(?=\|)))"#

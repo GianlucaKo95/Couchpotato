@@ -1,0 +1,21 @@
+# What the three apps share (shared/): design values and name rules. Fails when a generated file
+# is out of date (fix: node shared/generate.mjs) – the apps' own workflows run the shared test cases.
+name: Shared
+
+on:
+  push:
+    branches: [main]
+    paths: ["shared/**", "app/src/main/java/de/koeven/couchpotato/ui/DesignTokens.kt", "app/src/main/java/de/koeven/couchpotato/data/NameTags.kt",
+            "ios/Couchpotato/UI/DesignTokens.swift", "ios/Couchpotato/IPTV/NameTags.swift", "tizen/static/style.css", "tizen/src/core/name-tags.js",
+            ".github/workflows/shared.yml"]
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: node shared/generate.mjs --check

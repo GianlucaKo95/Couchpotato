@@ -1,0 +1,19 @@
+# Shared test cases: every app must turn the left column into the right one (tab separated).
+# Fire TV (SharedNamesTest.kt), iPhone (SharedNamesTests.swift) and Samsung (shared-names.test.mjs) read this file.
+DE: Das Erste HD	Das Erste HD
+|DE| ZDF	ZDF
+[DE] ZDF	ZDF
+DE - HD - Das Erste	Das Erste
+CSI: Miami	CSI: Miami
+Der Pate	Der Pate
+4K - Dune	Dune
+NF: Dark	Dark
+|TR| TRT 1	TRT 1
+IT: Rai 1	Rai 1
+(DE) Tatort	Tatort
+DE:	DE
+  Tatort  	Tatort
+MAX: Succession	Succession
+Mission: Impossible	Mission: Impossible
+HD	HD
+DE | Sky Cinema	Sky Cinema

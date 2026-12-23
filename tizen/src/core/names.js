@@ -1,7 +1,7 @@
 // Display clean-up for provider names, like on the TVs: "DE: Das Erste", "|DE| Das Erste",
-// "[DE] Das Erste", "DE - HD - Das Erste" → "Das Erste". Only known tags are removed.
-const TAGS = 'DE|GER|DEU|GERMAN|AT|CH|EN|ENG|UK|US|USA|FR|IT|ES|NL|PL|TR|RU|AR|EX|EU|MULTI|DUAL|' +
-  '4K|UHD|FHD|HD|SD|HEVC|NF|NETFLIX|AMZ|AMAZON|PRIME|DSNP|DISNEY|SKY|ATV|APPLE|HBO|MAX|VOD|SERIE|SERIES|FILM|MOVIE|KIDS';
+// "[DE] Das Erste", "DE - HD - Das Erste" → "Das Erste". Only known tags are removed;
+// category names are never passed through here. Tested against shared/names/*.tsv.
+import { NAME_TAGS as TAGS } from './name-tags.js';   // shared/names/rules.json
 const LEADING = new RegExp('^\\s*(?:\\|[^|]{1,14}\\||\\[[^\\]]{1,14}]|\\((?:' + TAGS + ')\\)|(?:' + TAGS + ')(?:\\s*[:|]\\s*|\\s+-\\s+|\\s+(?=\\|)))');
 const SEP = ' -:|·–—_';
 

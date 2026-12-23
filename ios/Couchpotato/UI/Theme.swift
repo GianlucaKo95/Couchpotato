@@ -6,17 +6,18 @@ import UIKit
 /// The living room in the evening: a dark room with a hint of Couchpotato's petrol, the colour comes from
 /// the pictures. Gold is the signature – the primary action, progress and the current selection, nothing else.
 enum Theme {
-    static let background = Color(hex: 0x0B0F10)   // the room
-    static let panel = Color(hex: 0x151A1B)        // raised one step (rows, cards)
-    static let surface = Color(hex: 0x20272A)      // raised two steps (selected, controls)
-    static let hairline = Color.white.opacity(0.08)
-    static let accent = Color(hex: 0xE8B86D)       // Couchpotato gold
-    static let onAccent = Color(hex: 0x1B1408)
-    static let text = Color(hex: 0xF2F2F0)
-    static let muted = Color(hex: 0x9EA7A9)        // secondary text
-    static let faint = Color(hex: 0x6B7476)        // tertiary text
-    static let live = Color(hex: 0xE5484D)         // the live dot
-    static let error = Color(hex: 0xFF8A80)
+    // shared with Fire TV and Samsung: shared/design/tokens.json → DesignTokens.swift
+    static let background = DesignColors.background   // the room
+    static let panel = DesignColors.panel              // raised one step (rows, cards)
+    static let surface = DesignColors.surface          // raised two steps (selected, controls)
+    static let hairline = DesignColors.hairline
+    static let accent = DesignColors.accent            // Couchpotato gold
+    static let onAccent = DesignColors.onAccent
+    static let text = DesignColors.text
+    static let muted = DesignColors.textSecondary      // secondary text
+    static let faint = DesignColors.textMuted          // tertiary text
+    static let live = DesignColors.live                // the live dot
+    static let error = DesignColors.error
 
     /// San Francisco, like Apple's apps; the size follows the iPhone's text size setting.
     static func title(_ size: CGFloat) -> Font { .system(size: size, weight: .bold) }

@@ -61,8 +61,8 @@ import java.util.Locale
  * landscape content tiles (~5 per row). They are computed from the real screen width,
  * so they look the same whatever density the stick reports.
  */
-val ScreenPadding = 48.dp
-internal val CardShape = RoundedCornerShape(12.dp)
+val ScreenPadding = DesignTv.screenPadding
+internal val CardShape = RoundedCornerShape(DesignTv.cardRadius)
 /** Buttons and other controls (cards 12, panels 16). */
 internal val ControlShape = RoundedCornerShape(10.dp)
 
@@ -70,12 +70,12 @@ internal val ControlShape = RoundedCornerShape(10.dp)
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 internal fun cardBorder(gold: Boolean = false) = CardDefaults.border(
-    focusedBorder = Border(border = BorderStroke(if (gold) 4.dp else 3.dp, if (gold) CpColors.Accent else CpColors.Text), inset = 0.dp, shape = CardShape),
+    focusedBorder = Border(border = BorderStroke(if (gold) DesignTv.focusRingGold else DesignTv.focusRing, if (gold) CpColors.Accent else CpColors.Text), inset = 0.dp, shape = CardShape),
 )
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
-internal fun cardScale(focused: Float = 1.06f) = CardDefaults.scale(focusedScale = focused)
+internal fun cardScale(focused: Float = DesignTv.focusScale) = CardDefaults.scale(focusedScale = focused)
 
 /**
  * The focused tile lifts off the background: a soft dark shadow under it. Drawn only for the
@@ -236,7 +236,7 @@ fun PosterCard(
                 .glowFrom(image),
             shape = CardDefaults.shape(CardShape),
             border = cardBorder(gold = big),
-            scale = cardScale(if (big) 1.16f else 1.06f),
+            scale = cardScale(if (big) DesignTv.focusScaleGrid else DesignTv.focusScale),
             glow = cardGlow(),
         ) {
             Box(Modifier.fillMaxSize().background(CpColors.SurfaceHigh)) {

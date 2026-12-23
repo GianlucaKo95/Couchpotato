@@ -22,20 +22,22 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.darkColorScheme
 import androidx.compose.ui.unit.sp
 
+/** The app's names for the shared design values (shared/design/tokens.json → DesignTokens.kt). */
 object CpColors {
     // graphite with a breath of petrol: on a TV (and even more on a projector) the pictures
     // should carry the colour, not the background. Gold marks only focus and what you are watching.
-    val Background = Color(0xFF111517)
-    val Surface = Color(0xFF1B2124)      // dialogs, plain tiles
-    val SurfaceHigh = Color(0x14FFFFFF)  // translucent tile background (8 %)
-    val Accent = Color(0xFFE8B86D)
-    val OnAccent = Color(0xFF1B1408)
-    val Text = Color(0xFFF2F0EC)
-    val TextSecondary = Color(0xFFC9CDCE)
-    val TextMuted = Color(0xFF9AA3A6)
-    val Hairline = Color(0x1AFFFFFF)     // borders: text colour at 10 %
-    val Error = Color(0xFFF0A49A)
-    val Panel = Color(0xFF181E21)        // menus, dialogs, the player's panels
+    val Background = DesignColors.background
+    val Surface = DesignColors.surface           // dialogs, plain tiles
+    val SurfaceHigh = DesignColors.tile          // translucent tile background
+    val Accent = DesignColors.accent
+    val OnAccent = DesignColors.onAccent
+    val Text = DesignColors.text
+    val TextSecondary = DesignColors.textSecondary
+    val TextMuted = DesignColors.textMuted
+    val Hairline = DesignColors.hairline         // borders
+    val Error = DesignColors.error
+    val Live = DesignColors.live
+    val Panel = DesignColors.panel               // menus, dialogs, the player's panels
     val PanelGlass = Panel.copy(alpha = 0.95f)   // notices floating over a picture
 }
 
@@ -81,10 +83,10 @@ fun CouchpotatoTheme(content: @Composable () -> Unit) {
         bodyLarge = t.bodyLarge.copy(fontFamily = CpFont),
         bodyMedium = t.bodyMedium.copy(fontFamily = CpFont),
         // from 3 m away 11–12 sp is too small: the small styles go one step up
-        bodySmall = t.bodySmall.copy(fontFamily = CpFont, fontSize = 14.sp, lineHeight = 20.sp),
+        bodySmall = t.bodySmall.copy(fontFamily = CpFont, fontSize = DesignTv.textSmall, lineHeight = 20.sp),
         labelLarge = t.labelLarge.copy(fontFamily = CpFont),
-        labelMedium = t.labelMedium.copy(fontFamily = CpFont, fontSize = 14.sp, lineHeight = 20.sp),
-        labelSmall = t.labelSmall.copy(fontFamily = CpFont, fontSize = 12.sp, lineHeight = 16.sp),
+        labelMedium = t.labelMedium.copy(fontFamily = CpFont, fontSize = DesignTv.textSmall, lineHeight = 20.sp),
+        labelSmall = t.labelSmall.copy(fontFamily = CpFont, fontSize = DesignTv.textMin, lineHeight = 16.sp),
     )
     MaterialTheme(colorScheme = scheme, typography = type) {
         CompositionLocalProvider(

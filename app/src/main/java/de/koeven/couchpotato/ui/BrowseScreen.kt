@@ -74,7 +74,7 @@ private sealed interface BrowseMenu {
     data class Channel(val channel: LiveChannel) : BrowseMenu
 }
 
-private val GridGap = 24.dp
+private val GridGap = DesignTv.gridGap
 
 /**
  * "Mediathek" (design B): categories on the left with their number of titles,
@@ -426,8 +426,8 @@ fun BrowseScreen(
                 Spacer(Modifier.height(12.dp))
 
                 BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }) {
-                    val posterCols = 4       // big enough to read from the sofa
-                    val liveCols = 3
+                    val posterCols = DesignTv.gridColumnsPoster       // big enough to read from the sofa
+                    val liveCols = DesignTv.gridColumnsLive
                     val posterW = cellWidth(maxWidth, posterCols)
                     val liveW = cellWidth(maxWidth, liveCols)
                     val first = Modifier.focusRequester(firstTitle)
