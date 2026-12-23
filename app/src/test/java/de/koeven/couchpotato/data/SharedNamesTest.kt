@@ -4,7 +4,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
-/** The shared name test cases (shared/names/*.tsv) – iPhone and Samsung run the same file. */
+/** The shared name test cases (shared/names/display.tsv, episode.tsv) – iPhone and Samsung run the same file. */
 class SharedNamesTest {
     private fun rows(name: String): List<List<String>> {
         // Gradle runs unit tests in the module folder (app/); the repo root is one up
