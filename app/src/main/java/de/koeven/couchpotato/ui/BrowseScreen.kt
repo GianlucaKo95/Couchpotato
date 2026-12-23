@@ -74,7 +74,7 @@ private sealed interface BrowseMenu {
     data class Channel(val channel: LiveChannel) : BrowseMenu
 }
 
-private val GridGap = 20.dp
+private val GridGap = 24.dp
 
 /**
  * "Mediathek" (design B): categories on the left with their number of titles,
@@ -531,7 +531,7 @@ fun BrowseScreen(
 }
 
 private fun cellWidth(total: Dp, columns: Int): Dp =
-    (total - GridGap * (columns - 1) - 24.dp) / columns
+    (total - GridGap * (columns - 1) - 36.dp) / columns
 
 @Composable
 private fun TitleGrid(
@@ -542,8 +542,8 @@ private fun TitleGrid(
         columns = GridCells.Fixed(columns),
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(18.dp),
-        // room for the focused poster growing by 10 % (it must not be cut off at the edges)
-        contentPadding = PaddingValues(top = 16.dp, bottom = 48.dp, end = 12.dp, start = 12.dp),
+        // room for the focused poster growing by 16 % (it must not be cut off at the edges)
+        contentPadding = PaddingValues(top = 26.dp, bottom = 48.dp, end = 18.dp, start = 18.dp),
         content = content,
     )
 }

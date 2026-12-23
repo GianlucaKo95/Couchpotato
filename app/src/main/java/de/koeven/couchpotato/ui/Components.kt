@@ -30,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.focus.onFocusChanged
@@ -223,7 +224,8 @@ fun PosterCard(
     big: Boolean = false,                 // Filme/Serien grid: grows more and gets the gold frame
 ) {
     var focused by remember { mutableStateOf(false) }
-    Column(Modifier.width(width)) {
+    // the grown poster lies over its neighbours instead of under them
+    Column(Modifier.width(width).zIndex(if (focused) 1f else 0f)) {
         Card(
             onClick = onClick,
             onLongClick = onLongClick,
@@ -234,7 +236,7 @@ fun PosterCard(
                 .glowFrom(image),
             shape = CardDefaults.shape(CardShape),
             border = cardBorder(gold = big),
-            scale = cardScale(if (big) 1.1f else 1.06f),
+            scale = cardScale(if (big) 1.16f else 1.06f),
             glow = cardGlow(),
         ) {
             Box(Modifier.fillMaxSize().background(CpColors.SurfaceHigh)) {
