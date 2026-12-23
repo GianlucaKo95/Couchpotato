@@ -11,19 +11,28 @@ struct SettingsView: View {
                 KidLockView()
             } else {
                 SettingsPage(title: "Einstellungen") {
-            Section {
-                    if model.household.linked {
-                        Button { model.showRemote = true } label: { RowLabel(title: "Fernbedienung", icon: "appletvremote.gen4", value: model.orderedTVs.first?.name ?? "kein Fernseher im WLAN") }
-                            .listRowBackground(Theme.panel)
-                    }
-                    NavRow(title: "IPTV-Zugang", icon: "key.fill", value: model.login == nil ? "nicht eingetragen" : model.login?.user) { AccountPage(prefs: prefs) }
-                    NavRow(title: "Profile", icon: "person.2.fill", value: model.profile.name) { ProfilesPage() }
-                    NavRow(title: "Darstellung", icon: "paintpalette.fill") { DisplayPage(prefs: prefs) }
-                    NavRow(title: "Live TV", icon: "play.tv.fill") { LiveSettingsPage(prefs: prefs) }
-                    NavRow(title: "Kategorien", icon: "list.bullet.rectangle") { CategoriesPage() }
-                    NavRow(title: "Kindersicherung", icon: "lock.fill") { ParentalPage() }
-                    NavRow(title: "Geräte & Daten", icon: "laptopcomputer.and.iphone") { DevicesPage(prefs: prefs) }
-                    NavRow(title: "System-Info", icon: "info.circle.fill") { SystemInfoPage() }
+            // same groups, order and names as on the TVs – docs/settings.md
+            if model.household.linked {
+                Section {
+                    Button { model.showRemote = true } label: { RowLabel(title: "Fernbedienung", icon: "appletvremote.gen4", value: model.orderedTVs.first?.name ?? "kein Fernseher im WLAN") }
+                        .listRowBackground(Theme.panel)
+                }
+            }
+            Section("Familie") {
+                NavRow(title: "Profile", icon: "person.2.fill", value: model.profile.name) { ProfilesPage() }
+                NavRow(title: "Kinderschutz", icon: "lock.fill") { ParentalPage() }
+            }
+            Section("Fernsehen") {
+                NavRow(title: "Startbildschirm", icon: "paintpalette.fill") { DisplayPage(prefs: prefs) }
+                NavRow(title: "Live-TV", icon: "play.tv.fill") { LiveSettingsPage(prefs: prefs) }
+                NavRow(title: "Kategorien", icon: "list.bullet.rectangle") { CategoriesPage() }
+            }
+            Section("Verbindung") {
+                NavRow(title: "IPTV-Zugang", icon: "key.fill", value: model.login == nil ? "nicht eingetragen" : model.login?.user) { AccountPage(prefs: prefs) }
+                NavRow(title: "Geräte & Haushalt", icon: "laptopcomputer.and.iphone") { DevicesPage(prefs: prefs) }
+            }
+            Section("Mehr") {
+                NavRow(title: "System & Info", icon: "info.circle.fill") { SystemInfoPage() }
             }
         }
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { TopButtons() } }
@@ -277,7 +286,7 @@ struct DisplayPage: View {
     @ObservedObject var prefs: DevicePrefs
 
     var body: some View {
-        SettingsPage(title: "Darstellung") {
+        SettingsPage(title: "Startbildschirm") {
             Section {
             ChoiceRow(title: "Ausrichtung", detail: "Quer sieht aus wie am Fernseher.",
                       options: Prefs.Orientation.allCases.map { ($0, $0.label) }, value: $prefs.orientation)
@@ -295,7 +304,7 @@ struct LiveSettingsPage: View {
     @ObservedObject var prefs: DevicePrefs
 
     var body: some View {
-        SettingsPage(title: "Live TV") {
+        SettingsPage(title: "Live-TV") {
             Section {
             ChoiceRow(title: "Live pausieren & zurückspulen",
                       detail: "Couchpotato nimmt den laufenden Sender auf dem iPhone mit – über nur eine Verbindung zum Anbieter.",
@@ -432,7 +441,7 @@ struct ParentalPage: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
-        SettingsPage(title: "Kindersicherung") {
+        SettingsPage(title: "Kinderschutz") {
             Section {
             ActionRow(title: ParentPin.isSet ? "Eltern-PIN ändern" : "Eltern-PIN festlegen",
                       detail: "Zum Verlassen eines Kinderprofils und für „30 Minuten mehr“. Gilt nur auf diesem iPhone.",
@@ -465,7 +474,7 @@ struct DevicesPage: View {
     @State private var join = false
 
     var body: some View {
-        SettingsPage(title: "Geräte & Daten") {
+        SettingsPage(title: "Geräte & Haushalt") {
             Section {
             if HouseholdSync.configured {
                 if model.household.linked {
@@ -513,7 +522,7 @@ struct SystemInfoPage: View {
     @State private var requests = 0
 
     var body: some View {
-        SettingsPage(title: "System-Info") {
+        SettingsPage(title: "System & Info") {
             Section {
             RowLabel(title: "Version", value: Self.version)
             RowLabel(title: "Gerät", value: "\(Self.deviceModel) · iOS \(UIDevice.current.systemVersion) · \(Self.free) frei")

@@ -12,17 +12,23 @@ import { HouseholdSync } from '../../core/household.js';
 import { CONFIG } from '../../core/config.js';
 import { field, toggle, action, choice, askPin, section } from '../widgets.js';
 
+// Same groups, order and names as on Fire TV and iPhone – docs/settings.md
 const PAGES = [
-  ['iptv', 'IPTV-Zugang'], ['household', 'Haushalt'], ['profiles', 'Profile'], ['categories', 'Kategorien'],
-  ['playback', 'Wiedergabe'], ['parents', 'Kinder & PIN'], ['about', 'Info & Updates'],
+  ['profiles', 'Profile & Kinderschutz', 'Familie'],
+  ['home', 'Startbildschirm', 'Fernsehen'], ['live', 'Live-TV', 'Fernsehen'],
+  ['iptv', 'IPTV-Zugang', 'Verbindung'], ['household', 'Geräte & Haushalt', 'Verbindung'],
+  ['about', 'System & Info', 'Mehr'],
 ];
+// old page names (links from elsewhere)
+const ALIAS = { categories: 'home', playback: 'home', parents: 'profiles' };
 const KIND_NAMES = { [MOVIE]: 'Filme', [SERIES]: 'Serien', [LIVE]: 'Live TV' };
+const cats = (n) => `${n} ${n === 1 ? 'Kategorie' : 'Kategorien'} sichtbar`;
 const when = (t) => (t ? new Date(t).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nie');
 
 export class SettingsScreen {
   constructor(params = {}) {
     this.params = params;
-    this.page = params.page || 'iptv';
+    this.page = ALIAS[params.page] || params.page || 'iptv';
     this.defaultFid = 'page-' + this.page;
     this.draft = null;
     this.editing = null;   // profile being edited
@@ -44,9 +50,12 @@ export class SettingsScreen {
     const el = clear(this.el);
     el.className = 'screen settings';
     el.append(
-      h('aside.settings-menu', { dataset: { zone: 'settings-menu' } }, PAGES.map(([id, label]) => h('button.cat.focusable', {
-        class: this.page === id ? 'on' : '', dataset: { fid: 'page-' + id }, onclick: () => this.open(id),
-      }, label))),
+      h('aside.settings-menu', { dataset: { zone: 'settings-menu' } }, PAGES.map(([id, label, group], i) => [
+        i === 0 || PAGES[i - 1][2] !== group ? h('div.menu-group', null, group) : null,
+        h('button.cat.focusable.nav', {
+          class: this.page === id ? 'on' : '', dataset: { fid: 'page-' + id }, onclick: () => this.open(id),
+        }, h('span.nav-label', null, label), h('span.nav-sum', null, this.summary(id))),
+      ])),
       h('div.vscroll.settings-body', { dataset: { sid: 'sb-' + this.page, pad: '180', zone: 'settings-body' } }, this.body()));
   }
 
@@ -65,14 +74,25 @@ export class SettingsScreen {
     if (first) F.focus(first);
   }
 
+  /** One quiet line under each page in the menu: how things stand (like on Fire TV). */
+  summary(id) {
+    switch (id) {
+      case 'profiles': return `${model.profiles.length} ${model.profiles.length === 1 ? 'Profil' : 'Profile'}` + (model.profiles.some((p) => p.kid) ? (model.pinSet ? ' · PIN an' : ' · ohne PIN') : '');
+      case 'home': return cats(model.categories(MOVIE).length + model.categories(SERIES).length);
+      case 'live': return cats(model.categories(LIVE).length);
+      case 'iptv': return model.login ? 'verbunden' : 'nicht eingetragen';
+      case 'household': return model.household.linked ? 'verbunden' : 'kein Haushalt';
+      default: return 'Version ' + CONFIG.version;
+    }
+  }
+
   body() {
     switch (this.page) {
       case 'iptv': return this.iptv();
       case 'household': return this.household();
-      case 'profiles': return this.editing ? this.profileEditor() : this.profiles();
-      case 'categories': return this.categories();
-      case 'playback': return this.playback();
-      case 'parents': return this.parents();
+      case 'profiles': return this.editing ? this.profileEditor() : [this.profiles(), this.parents()];
+      case 'home': return [this.categories([MOVIE, SERIES]), this.playbackHome()];
+      case 'live': return [this.categories([LIVE]), this.playbackLive()];
       default: return this.about();
     }
   }
@@ -226,12 +246,13 @@ export class SettingsScreen {
   }
 
   // MARK: categories (hide for everyone; kids' categories)
-  categories() {
+  categories(kinds) {
+    if (kinds.indexOf(this.catKind) < 0) this.catKind = kinds[0];
     const kind = this.catKind;
     const cats = model.allCategories(kind);
     const kidSet = model.data.stringSet('profiles', 'kidCats');
     return [
-      h('div.chips', { dataset: { row: 'kinds' } }, [MOVIE, SERIES, LIVE].map((k) => h('button.chip.focusable', {
+      kinds.length < 2 ? null : h('div.chips', { dataset: { row: 'kinds' } }, kinds.map((k) => h('button.chip.focusable', {
         class: k === kind ? 'on' : '', dataset: { fid: 'kind-' + k }, onclick: () => { this.catKind = k; app.refresh(); },
       }, KIND_NAMES[k]))),
       section(`${KIND_NAMES[kind]}: Kategorien`,
@@ -252,20 +273,25 @@ export class SettingsScreen {
   }
 
   // MARK: playback
-  playback() {
-    const flip = (key, def) => (v) => { local.set(key, v); app.refresh(); };
-    return section('Wiedergabe',
-      toggle('Programminfos laden', local.get('pref.epg', true), flip('pref.epg'), { fid: 'epg', sub: 'Eine Anfrage pro Sender, nur wenn du auf ihm verweilst' }),
+  playbackHome() {
+    const flip = (key) => (v) => { local.set(key, v); app.refresh(); };
+    return section('Bilder und Wiedergabe',
       toggle('Bilder vom Anbieter laden', local.get('pref.providerImages', true), flip('pref.providerImages'), { fid: 'imgs', sub: 'Höchstens 60 pro Stunde – Bilder von TMDB zählen nicht' }),
-      toggle('Live-TV als MPEG-TS', local.get('pref.liveTs', false), flip('pref.liveTs'), { fid: 'ts', sub: 'Schaltet sich von selbst ein, wenn dein Anbieter kein HLS (m3u8) liefert' }),
       choice('Bildformat', [['fit', 'Ganzes Bild'], ['zoom', 'Bildschirm füllen'], ['auto', 'Automatisch']], local.get('pref.fit', 'fit'), (v) => { local.set('pref.fit', v); app.refresh(); }, { fid: 'fit' }),
       action('Weiterschauen leeren', async () => { if (await app.confirm('„Weiterschauen“ leeren?', `Für das Profil „${model.profile.name}“, auf allen Geräten.`, 'Leeren')) model.clearProgress(); }, { fid: 'clrp' }),
       action('„Für dich“ zurücksetzen', async () => { if (await app.confirm('„Für dich“ zurücksetzen?', 'Der Verlauf, aus dem „Für dich“ lernt, wird auf allen Geräten gelöscht.', 'Zurücksetzen')) model.clearHistory(); }, { fid: 'clrh' }));
   }
 
+  playbackLive() {
+    const flip = (key) => (v) => { local.set(key, v); app.refresh(); };
+    return section('Sender',
+      toggle('Programminfos laden', local.get('pref.epg', true), flip('pref.epg'), { fid: 'epg', sub: 'Eine Anfrage pro Sender, nur wenn du auf ihm verweilst' }),
+      toggle('Live-TV als MPEG-TS', local.get('pref.liveTs', false), flip('pref.liveTs'), { fid: 'ts', sub: 'Schaltet sich von selbst ein, wenn dein Anbieter kein HLS (m3u8) liefert' }));
+  }
+
   // MARK: parents
   parents() {
-    return section('Kinder & Eltern-PIN',
+    return section('Kinderschutz',
       h('p.muted', null, 'Mit der Eltern-PIN verlässt man ein Kinderprofil. Sie gilt nur auf diesem Fernseher.'),
       action(model.pinSet ? 'Eltern-PIN ändern' : 'Eltern-PIN festlegen', async () => {
         if (model.pinSet && (await askPin('Aktuelle Eltern-PIN', { check: (p) => model.checkPin(p) })) == null) return;
@@ -286,7 +312,7 @@ export class SettingsScreen {
   // MARK: about
   about() {
     const canUpdate = SELF_UPDATE && (window.__cpBoot || {}).bundled > 0;
-    return section('Info & Updates',
+    return section('System & Info',
       h('p', null, `Couchpotato für Samsung · Version ${CONFIG.version}` + (runningBuild() ? ` (Build ${runningBuild()})` : '')),
       action('Nach Updates suchen', async () => {
         if (!canUpdate) {
