@@ -2,6 +2,31 @@
 // a plain <video> in a desktop browser for testing. One player for the whole app.
 const hasAvplay = () => !!(window.webapis && webapis.avplay);
 
+/**
+ * How the preview window is drawn. 2017 TVs (Tizen 3) turn the small window into stripes with the
+ * way newer TVs need; the green key in Live TV switches through these until the picture is right,
+ * and the choice is kept on this TV.
+ */
+export const PREVIEW_WAYS = [
+  { name: 'Standard' },
+  { name: 'Vollbild-Objekt', fullObject: true },
+  { name: 'Raster 16', align: 16 },
+  { name: 'Vollbild-Objekt + Raster 16', fullObject: true, align: 16 },
+  { name: 'Vollbild-Objekt + Raster 16 + füllen', fullObject: true, align: 16, method: 'PLAYER_DISPLAY_MODE_FULL_SCREEN' },
+  { name: 'Raster 32', align: 32 },
+];
+const OLD_TV = (() => {
+  try { return /^[23]\./.test(String(tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version'))); } catch (e) { /* not a TV */ }
+  return /Tizen [23]\./.test(navigator.userAgent);
+})();
+export function previewWay() {
+  let v = null;
+  try { v = window.localStorage.getItem('cp.previewWay'); } catch (e) { /* none */ }
+  const n = v == null ? (OLD_TV ? 3 : 0) : Number(v);
+  return n >= 0 && n < PREVIEW_WAYS.length ? n : 0;
+}
+export function setPreviewWay(n) { try { window.localStorage.setItem('cp.previewWay', String(n)); } catch (e) { /* none */ } }
+
 class Engine {
   constructor() {
     this.listeners = {};
@@ -101,6 +126,7 @@ class Engine {
       const info = tv(() => webapis.avplay.getCurrentStreamInfo());
       if (Array.isArray(info)) for (const t of info) lines.push(t.type + ': ' + String(t.extra_info || '').slice(0, 160));
     }
+    lines.push('Vorschau-Weg: ' + (previewWay() + 1) + ' ' + PREVIEW_WAYS[previewWay()].name);
     lines.push('Zeit: ' + Math.round(this.time) + ' s / ' + Math.round(this.duration) + ' s · Bild: ' + JSON.stringify(this.rect || 'voll'));
     for (const l of this.log || []) lines.push(l);
     return lines;
@@ -109,12 +135,17 @@ class Engine {
   setRect(rect) { this.rect = rect; this.applyRect(); }
 
   applyRect() {
-    const [x, y, w, h] = this.rect || [0, 0, 1920, 1080];
+    let [x, y, w, h] = this.rect || [0, 0, 1920, 1080];
     if (hasAvplay()) {
+      // small window (preview): the way it is drawn differs between TV generations, see PREVIEW_WAYS
+      const way = this.rect ? PREVIEW_WAYS[previewWay()] : PREVIEW_WAYS[0];
+      if (this.rect && way.align) { const a = (v) => Math.round(v / way.align) * way.align; [x, y, w, h] = [a(x), a(y), a(w), a(h)]; }
       const obj = document.getElementById('av');
-      Object.assign(obj.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+      const box = this.rect && way.fullObject ? [0, 0, 1920, 1080] : [x, y, w, h];
+      Object.assign(obj.style, { left: box[0] + 'px', top: box[1] + 'px', width: box[2] + 'px', height: box[3] + 'px' });
       // AVPlay's rectangle is based on 1920×1080 like the page (also on 4K TVs)
       try { webapis.avplay.setDisplayRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); } catch (e) { /* not ready */ }
+      if (this.rect && way.method) { try { webapis.avplay.setDisplayMethod(way.method); } catch (e) { /* older TVs */ } }
     } else if (this.video) {
       Object.assign(this.video.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
     }

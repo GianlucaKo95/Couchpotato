@@ -6,7 +6,7 @@ import * as F from '../focus.js';
 import { K } from '../keys.js';
 import { model, liveItem } from '../../core/model.js';
 import { LIVE } from '../../core/catalog.js';
-import { engine } from '../engine.js';
+import { engine, PREVIEW_WAYS, previewWay, setPreviewWay } from '../engine.js';
 import { player } from '../player.js';
 import { img, emptyState, holdMenu, favAction } from '../parts.js';
 import { hhmm, isNow, progressOf } from '../../core/epg.js';
@@ -14,11 +14,7 @@ import { local } from '../../core/storage.js';
 
 const PREVIEW = [1160, 190, 700, 394];
 
-/** 2017 TVs (Tizen 3) scale a small video window into stripes – there OK goes straight to full screen. */
-const SMALL_VIDEO_BROKEN = (() => {
-  try { return /^[23]\./.test(String(tizen.systeminfo.getCapability('http://tizen.org/feature/platform.version'))); } catch (e) { /* not a TV */ }
-  return /Tizen [23]\./.test(navigator.userAgent);
-})();
+
 
 export class LiveScreen {
   constructor() {
@@ -79,7 +75,7 @@ export class LiveScreen {
     const epg = c ? model.epg.cached(c.id) || [] : [];
     const now = epg.find(isNow);
     return h('div.preview-panel', null,
-      h('div.preview-frame', null, this.preview ? null : h('div.preview-hint', null, icon('tv'), h('span', null, SMALL_VIDEO_BROKEN ? 'OK zeigt den Sender im Vollbild' : 'OK startet die Vorschau'))),
+      h('div.preview-frame', null, this.preview ? null : h('div.preview-hint', null, icon('tv'), h('span', null, 'OK startet die Vorschau'))),
       c ? h('div.preview-info', null,
         h('h2', null, c.name),
         now ? h('div.p-now', null, h('span.time', null, `${hhmm(now.start)}–${hhmm(now.stop)}`), h('b', null, now.title),
@@ -118,11 +114,6 @@ export class LiveScreen {
     if (reason) { app.toast(reason); return; }
     const url = model.streamURL(liveItem(c));
     if (!url) { app.toast('Zum Abspielen braucht es den IPTV-Zugang (Einstellungen).'); return; }
-    if (SMALL_VIDEO_BROKEN) {
-      model.rememberWatched(c);
-      player.playLive(list, c, (this.categories.find((x) => x.id === this.cat) || {}).name);
-      return;
-    }
     this.preview = c;
     model.rememberWatched(c);
     document.body.classList.add('previewing');
@@ -159,6 +150,14 @@ export class LiveScreen {
   }
 
   onKey(code) {
+    // green: next way of drawing the preview (for TVs where it shows stripes)
+    if (code === K.GREEN && this.preview) {
+      const n = (previewWay() + 1) % PREVIEW_WAYS.length;
+      setPreviewWay(n);
+      engine.applyRect();
+      app.toast(`Vorschau ${n + 1}/${PREVIEW_WAYS.length}: ${PREVIEW_WAYS[n].name} – grüne Taste: nächste`, 5000);
+      return true;
+    }
     if (code === K.RED && this.focusedChannel) { model.toggleFavorite(this.focusedChannel); return true; }
     if ((code === K.CH_UP || code === K.CH_DOWN) && this.preview) {
       const list = this.channels(this.cat);
