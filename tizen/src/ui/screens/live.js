@@ -61,12 +61,12 @@ export class LiveScreen {
     const now = (model.epg.cached(c.id) || []).find(isNow);
     const btn = h('button.chrow.focusable', {
       class: this.preview && this.preview.id === c.id ? 'on' : '', dataset: { fid: 'lch-' + c.id },
-      onclick: () => this.choose(c, list),
+      onclick: () => this.ok(c, list),
     },
     h('span.num', null, String(i + 1)),
     h('div.chrow-logo', null, img(c.logo, 'logo-pic', h('div.ch-name.small', null, c.name))),
     h('div.chrow-text', null, h('div.chrow-name', null, c.name, model.isFavorite(c) ? icon('star', 'fav') : null), now ? h('div.chrow-now', null, now.title) : null));
-    btn.addEventListener('focused', () => this.focusChannel(c));
+    btn.addEventListener('focused', () => this.focusChannel(c, list));
     return holdMenu(btn, c.name, () => [favAction(c)]);
   }
 
@@ -85,9 +85,17 @@ export class LiveScreen {
         h('p.hint', null, h('span.red', null, '●'), model.isFavorite(c) ? ' Favorit entfernen' : ' Als Favorit merken')) : null);
   }
 
-  focusChannel(c) {
+  focusChannel(c, list) {
     this.focusedChannel = c;
     clearTimeout(this.epgTimer);
+    // the preview follows the focus: a channel you stay on for a moment starts playing (no API
+    // request – only the stream); OK then shows it full screen
+    clearTimeout(this.previewTimer);
+    if (list && (!this.preview || this.preview.id !== c.id)) {
+      this.previewTimer = setTimeout(() => {
+        if (this.focusedChannel === c && app.screen === this && !model.lockReason()) this.choose(c, list);
+      }, 700);
+    }
     // the guide costs a request per channel: only for channels you stay on
     this.epgTimer = setTimeout(async () => {
       if (!local.get('pref.epg', true) || model.epg.cached(c.id)) { this.updatePanel(); return; }
@@ -100,6 +108,16 @@ export class LiveScreen {
   updatePanel() {
     const old = this.el.querySelector('.preview-panel');
     if (old) old.replaceWith(this.previewPanel());
+  }
+
+  /** OK: full screen – straight away, also when the preview had not started yet. */
+  ok(c, list) {
+    clearTimeout(this.previewTimer);
+    if (!this.preview || this.preview.id !== c.id) {
+      this.choose(c, list);
+      if (!this.preview || this.preview.id !== c.id) return;   // locked or no stream
+    }
+    this.choose(c, list);
   }
 
   choose(c, list) {
@@ -136,6 +154,7 @@ export class LiveScreen {
   }
 
   stopPreview() {
+    clearTimeout(this.previewTimer);
     if (!this.preview) return;
     this.preview = null;
     document.body.classList.remove('previewing');
@@ -159,17 +178,6 @@ export class LiveScreen {
       return true;
     }
     if (code === K.RED && this.focusedChannel) { model.toggleFavorite(this.focusedChannel); return true; }
-    if ((code === K.CH_UP || code === K.CH_DOWN) && this.preview) {
-      const list = this.channels(this.cat);
-      const i = list.findIndex((c) => c.id === this.preview.id);
-      const next = list[(i + (code === K.CH_UP ? -1 : 1) + list.length) % list.length];
-      if (next) {
-        const row = this.el.querySelector(`[data-fid="lch-${next.id}"]`);
-        if (row) F.focus(row);
-        this.choose(next, list);
-      }
-      return true;
-    }
     if (code === K.BACK && this.preview) { this.stopPreview(); app.refresh(); return true; }
     return false;
   }

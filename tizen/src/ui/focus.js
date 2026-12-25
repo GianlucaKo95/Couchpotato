@@ -126,3 +126,27 @@ function offsetIn(el, ancestor) {
   while (n && n !== ancestor) { y += n.offsetTop; n = n.offsetParent; if (n && !ancestor.contains(n) && n !== ancestor) break; }
   return y;
 }
+
+/**
+ * P+ / P− on the remote: a page up or down in the list or grid you are in (same zone), like the
+ * TV's own menus.
+ */
+export function page(dir) {
+  const start = focused();
+  if (!start) return false;
+  const box = start.closest('.vscroll');                 // the list or grid that scrolls
+  const height = box ? box.clientHeight : 900;
+  const pos = (el) => el.getBoundingClientRect().top + (box ? box.scrollTop : 0);
+  const y0 = pos(start);
+  let moved = false;
+  for (let i = 0; i < 80; i++) {
+    const before = focused();
+    if (!move(dir)) break;
+    const now = focused();
+    if (now === before) break;
+    if (box && !box.contains(now)) { focus(before); break; }   // never out of the list
+    moved = true;
+    if (Math.abs(pos(now) - y0) >= height * 0.8) break;
+  }
+  return moved;
+}

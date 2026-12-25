@@ -262,6 +262,8 @@ class App {
       case K.RIGHT: F.move('right'); return true;
       case K.UP: F.move('up'); return true;
       case K.DOWN: F.move('down'); return true;
+      case K.CH_UP: F.page('up'); return true;       // P+ / P−: a page at a time
+      case K.CH_DOWN: F.page('down'); return true;
       case K.ENTER: {
         this.pressOk(F.focused());
         return true;
