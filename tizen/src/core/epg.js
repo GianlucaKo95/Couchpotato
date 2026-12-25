@@ -46,7 +46,9 @@ export class EpgStore {
     if (c) return c;
     let entries = [];
     if (client && gate.requestsLastHour() < 25) {
-      try { entries = parseEpg(await client.shortEpg(id)); } catch (e) { entries = []; }
+      // programme info loads on its own while you browse: background, with the brake
+      const bg = Object.assign(Object.create(Object.getPrototypeOf(client)), client, { background: true });
+      try { entries = parseEpg(await bg.shortEpg(id)); } catch (e) { entries = []; }
     }
     this.cache.set(id, { at: Date.now(), entries });
     return entries;

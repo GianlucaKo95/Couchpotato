@@ -42,17 +42,10 @@ class ProviderThrottleTest {
         starts.zipWithNext().forEach { (a, b) -> assertTrue("gap ${b - a} ms", b - a >= XtreamClient.MIN_GAP_MS) }
     }
 
-    @Test fun `hourly budget stops further requests`() {
+    @Test fun `what you start yourself has no hourly limit`() {
         val client = XtreamClient(cfg)
-        repeat(XtreamClient.MAX_PER_HOUR) { client.gated { } }
-        var ran = false
-        try {
-            client.gated { ran = true }
-            fail("41st request in the hour must be refused")
-        } catch (_: RequestBudgetException) {
-        }
-        assertFalse(ran)
-        assertEquals(XtreamClient.MAX_PER_HOUR, XtreamClient.requestsLastHour())
+        repeat(XtreamClient.MAX_PER_HOUR + 5) { client.gated { } }
+        assertEquals(XtreamClient.MAX_PER_HOUR + 5, XtreamClient.requestsLastHour())
     }
 
     @Test fun `background work stops earlier and leaves room for browsing`() {
@@ -67,14 +60,14 @@ class ProviderThrottleTest {
     }
 
     @Test fun `budget is free again after an hour`() {
-        val client = XtreamClient(cfg)
-        repeat(XtreamClient.MAX_PER_HOUR) { client.gated { } }
+        val client = XtreamClient(cfg, background = true)
+        repeat(XtreamClient.BACKGROUND_PER_HOUR) { client.gated { } }
         now += 60 * 60_000L + 1
         client.gated { }
     }
 
-    @Test fun `while the provider locks us nothing is sent`() {
-        val client = XtreamClient(cfg)
+    @Test fun `while the provider locks us nothing is sent in the background`() {
+        val client = XtreamClient(cfg, background = true)
         XtreamClient.blockNow()
         var ran = false
         try {
@@ -83,6 +76,7 @@ class ProviderThrottleTest {
         } catch (_: ProviderBlockedException) {
         }
         assertFalse(ran)
+        XtreamClient(cfg).gated { }      // started by the user: goes through anyway
         now += XtreamClient.COOLDOWN_MS + 1
         client.gated { ran = true }
         assertTrue(ran)

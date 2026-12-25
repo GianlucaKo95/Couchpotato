@@ -238,12 +238,16 @@ actor RequestGate {
         running = true
         defer { running = false }
         let now = Date()
-        if now < blockedUntil { throw XtreamError.blocked(until: blockedUntil, code: nil) }
         prune(now)
+        // what you start yourself has no limit and does not wait out a pause – only background work
+        // and images are braked; the gap between two requests stays for everything
+        if image || background {
+            if now < blockedUntil { throw XtreamError.blocked(until: blockedUntil, code: nil) }
+        }
         if image {
             if images.count >= Self.imagesPerHour { throw XtreamError.budget(background: true) }
-        } else if requests.count >= (background ? Self.backgroundPerHour : Self.maxPerHour) {
-            throw XtreamError.budget(background: background)
+        } else if background && requests.count >= Self.backgroundPerHour {
+            throw XtreamError.budget(background: true)
         }
         let wait = last.addingTimeInterval(image ? Self.imageGap : Self.minGap).timeIntervalSince(now)
         if wait > 0 { try await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000)) }

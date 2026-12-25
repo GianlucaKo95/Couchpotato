@@ -336,7 +336,7 @@ export class SettingsScreen {
       }, { fid: 'reset-code' }) : null,
       h('p.muted', null, 'Updates kommen automatisch: Die App sucht beim Start und alle 6 Stunden nach einer neuen Version und fragt vor dem Neustart.'),
       h('p.muted', null, `Anfragen an den Anbieter in der letzten Stunde: ${gate.requestsLastHour()} von 40 · Bilder: ${gate.imagesLastHour()} von 60`),
-      h('p.muted', null, 'Couchpotato bremst alle Anfragen an deinen Anbieter (höchstens eine alle 2,5 Sekunden, 40 pro Stunde, nach einer Sperre 15 Minuten Pause), damit dein Zugang nicht gesperrt wird.'),
+      h('p.muted', null, 'Höchstens eine Anfrage alle 2,5 Sekunden. Im Hintergrund höchstens 20 pro Stunde und nach einer Sperre des Anbieters 15 Minuten Pause – was du selbst startest, läuft ohne Limit.'),
       h('p.muted', null, 'Schrift: Inter und Baloo 2 (SIL Open Font License).'));
   }
 }

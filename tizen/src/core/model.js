@@ -188,7 +188,7 @@ export class Model {
     this.status = 'Katalog wird geladen …';
     this.emit();
     try {
-      const c = await this.catalogStore.download(new XtreamClient(this.login, this.catalog.entries.length > 0), (n, total) => {
+      const c = await this.catalogStore.download(new XtreamClient(this.login, !force && this.catalog.entries.length > 0), (n, total) => {
         this.status = `Katalog wird geladen (${n}/${total}) …`;
         this.emit();
       });

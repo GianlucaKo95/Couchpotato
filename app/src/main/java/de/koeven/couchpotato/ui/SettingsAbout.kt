@@ -143,9 +143,8 @@ internal fun AboutSection(state: HomeState) {
         StatCard("IPTV", if (state.configured) "verbunden" else "nicht eingerichtet", " ", Modifier.weight(1f))
     }
     Hint(
-        "Schutz vor Sperren: Anfragen gehen einzeln mit 2,5 s Pause raus, höchstens " +
-            "${XtreamClient.MAX_PER_HOUR} pro Stunde (Hintergrund 20). Antwortet der Anbieter mit einer Sperre, " +
-            "pausiert Couchpotato 15 Minuten – auch über einen Neustart hinweg."
+        "Schutz vor Sperren: Anfragen gehen einzeln mit 2,5 s Pause raus. Im Hintergrund höchstens " +
+            "20 pro Stunde, nach einer Sperre des Anbieters 15 Minuten Pause. Was du selbst startest, läuft ohne Limit."
     )
     // last crash (if any) – the reason, readable on the TV
     var crash by remember { mutableStateOf(de.koeven.couchpotato.data.CrashLog.last(context)) }

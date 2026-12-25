@@ -65,10 +65,14 @@ class XtreamClient(private val cfg: XtreamConfig, private val background: Boolea
     internal fun <T> gated(block: () -> T): T = synchronized(RUN) {
         val wait = synchronized(GATE) {
             val now = clock()
-            if (now < blockedUntil) throw ProviderBlockedException(null, blockedUntil)
+            // what you start yourself (catalogue "Jetzt aktualisieren", details, login check) has no
+            // limit and does not wait out a pause – only work in the background is braked.
+            // The gap between two requests stays for everything.
             while (requestLog.isNotEmpty() && requestLog.first() !in (now - HOUR_MS)..(now + CLOCK_FUTURE_TOLERANCE_MS)) requestLog.removeFirst()
-            val limit = if (background) BACKGROUND_PER_HOUR else MAX_PER_HOUR
-            if (requestLog.size >= limit) throw RequestBudgetException(background)
+            if (background) {
+                if (now < blockedUntil) throw ProviderBlockedException(null, blockedUntil)
+                if (requestLog.size >= BACKGROUND_PER_HOUR) throw RequestBudgetException(true)
+            }
             lastRequestAt + MIN_GAP_MS - now
         }
         if (wait > 0) sleep(wait)

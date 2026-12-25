@@ -22,7 +22,7 @@ const OLD_TV = (() => {
 export function previewWay() {
   let v = null;
   try { v = window.localStorage.getItem('cp.previewWay'); } catch (e) { /* none */ }
-  const n = v == null ? (OLD_TV ? 3 : 0) : Number(v);
+  const n = v == null ? (OLD_TV ? 5 : 0) : Number(v);   // 2017: 'Raster 32' (tested on a UE65MU6179)
   return n >= 0 && n < PREVIEW_WAYS.length ? n : 0;
 }
 export function setPreviewWay(n) { try { window.localStorage.setItem('cp.previewWay', String(n)); } catch (e) { /* none */ } }

@@ -1,6 +1,6 @@
-// The request brake, like on the TVs and the iPhone: one request at a time, at least 2.5 s apart,
-// at most 40 per hour (20 for work nobody waits for), and 15 minutes of complete silence after the
-// provider answered with a lock code. Kept across app starts.
+// The request brake, like on Fire TV and the iPhone: one request at a time, at least 2.5 s apart.
+// Work in the background: at most 20 per hour and 15 minutes of silence after the provider answered
+// with a lock code. What you start yourself has no limit. Kept across app starts.
 import { local } from './storage.js';
 
 export const MIN_GAP = 2500;
@@ -37,16 +37,17 @@ class RequestGate {
 
   async pass(op, background, image) {
     const now = Date.now();
-    if (now < this.blockedUntil) {
+    // what you start yourself (catalogue "Jetzt aktualisieren", details, login check) has no limit and
+    // does not wait out a pause – only background work and images are braked; the gap stays for all
+    const braked = background || image;
+    if (braked && now < this.blockedUntil) {
       throw new GateError(`Anbieter sperrt gerade – vermutlich wegen zu vieler Anfragen. Couchpotato pausiert und versucht es ab ${hhmm(this.blockedUntil)} Uhr wieder.`, 'blocked', this.blockedUntil);
     }
     this.prune(now);
     if (image) {
       if (this.images.length >= IMAGES_PER_HOUR) throw new GateError('Bilder-Limit erreicht', 'budget');
-    } else if (this.requests.length >= (background ? BACKGROUND_PER_HOUR : MAX_PER_HOUR)) {
-      throw new GateError(background
-        ? 'Hintergrund-Abfragen pausiert (Stundenlimit erreicht) – geht später automatisch weiter.'
-        : 'Zu viele Anfragen in der letzten Stunde – Couchpotato bremst, um eine Sperre beim Anbieter zu vermeiden. Bitte etwas später erneut versuchen.', 'budget');
+    } else if (background && this.requests.length >= BACKGROUND_PER_HOUR) {
+      throw new GateError('Hintergrund-Abfragen pausiert (Stundenlimit erreicht) – geht später automatisch weiter.', 'budget');
     }
     const wait = this.last + (image ? IMAGE_GAP : MIN_GAP) - now;
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
