@@ -51,7 +51,11 @@ export function move(dir) {
   const lock = from && from.closest('[data-zone][data-lock]');
   const list = lock ? candidates().filter((x) => lock.contains(x)) : candidates();
   if (!from || !list.includes(from)) { if (list[0]) focus(list[0]); return !!list[0]; }
-  const a = from.getBoundingClientRect();
+  // the focused element without its focus zoom (layout size around the same centre) – a grown
+  // poster would otherwise overlap the rows above and below, and ▲/▼ would skip them
+  const z = from.getBoundingClientRect();
+  const cx = (z.left + z.right) / 2, cy = (z.top + z.bottom) / 2, hw = from.offsetWidth / 2, hh = from.offsetHeight / 2;
+  const a = { left: cx - hw, right: cx + hw, top: cy - hh, bottom: cy + hh, width: hw * 2, height: hh * 2 };
   const ax = a.left + a.width / 2, ay = a.top + a.height / 2;
   let best = null, bestScore = Infinity;
   for (const el of list) {
@@ -68,6 +72,12 @@ export function move(dir) {
     // elements that overlap sideways are "in line"; among those the nearest wins
     const score = Math.max(main, 0) + gap * 4 + off * 0.15;
     if (score < bestScore) { bestScore = score; best = el; }
+  }
+  // end of a row in a grid (data-wrap): ▶ goes on to the first title of the next row
+  if (!best && dir === 'right' && from.parentElement && from.parentElement.dataset.wrap != null) {
+    let next = from.nextElementSibling;
+    while (next && list.indexOf(next) < 0) next = next.nextElementSibling;
+    if (next) best = next;
   }
   if (!best) return false;
   // entering another zone: back to where the focus was there last

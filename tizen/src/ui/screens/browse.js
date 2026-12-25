@@ -73,7 +73,7 @@ export class BrowseScreen {
     const items = list.slice(0, this.shown);
     const grid = h('div.vscroll.grid-scroll', { dataset: { sid: 'grid-' + this.kind, pad: '140', zone: 'content' } },
       h('h1.grid-title', null, this.title()),
-      items.length ? h('div.grid', null, items.map((e, i) => {
+      items.length ? h('div.grid', { dataset: { wrap: '' } }, items.map((e, i) => {
         const card = posterCard(e, () => openEntry(e), 'g-' + e.id);
         if (i >= items.length - 8 && items.length < list.length) card.addEventListener('focused', () => this.more());
         return card;

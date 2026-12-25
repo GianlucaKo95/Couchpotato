@@ -530,7 +530,16 @@ private fun TitleGrid(
     columns: Int,
     content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
 ) {
+    // ▶ at the end of a row goes on to the first title of the next row (same on Samsung: data-wrap)
+    val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
     LazyVerticalGrid(
+        modifier = Modifier.onPreviewKeyEvent { e ->
+            if (e.key != androidx.compose.ui.input.key.Key.DirectionRight) return@onPreviewKeyEvent false
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                !focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Right)
+            ) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next)
+            true
+        },
         columns = GridCells.Fixed(columns),
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(18.dp),
