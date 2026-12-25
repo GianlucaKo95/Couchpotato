@@ -345,3 +345,5 @@ body.playing .toast { z-index: 60; }
 .nav-label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-sum { display: block; font-size: 24px; color: #9AA3A6; font-weight: 400; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cat.nav.focused .nav-sum { color: #1B1408; }
+.cat.edit.moving { background: rgba(255, 255, 255, 0.08); box-shadow: inset 0 0 0 6px #E8B86D; }
+.cat.edit.moving.focused { background: #E8B86D; }
