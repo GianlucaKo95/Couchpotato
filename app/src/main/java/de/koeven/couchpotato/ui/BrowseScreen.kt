@@ -256,7 +256,7 @@ fun BrowseScreen(
         ) {
             // ---------------- categories ----------------
             // while editing, focus can't leave the list (neither into the top bar nor to the titles)
-            Column(Modifier.width(250.dp).focusZone(zones, locked = editing)) {
+            Column(Modifier.width(250.dp).focusZone(zones, locked = editing, requester = zones.side)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Kategorien",
@@ -438,7 +438,7 @@ fun BrowseScreen(
                                         image = movie.image,
                                         width = posterW,
                                         big = true,
-                                        modifier = (if (i == 0) first else Modifier).tileFocus("m:${movie.id}"),
+                                        modifier = (if (i == 0) first else Modifier).leftToSide(zones, i % posterCols == 0).tileFocus("m:${movie.id}"),
                                         onClick = { onOpenMovie(movie.id, movie.name) },
                                     )
                                 }
@@ -454,7 +454,7 @@ fun BrowseScreen(
                                         image = series.image,
                                         width = posterW,
                                         big = true,
-                                        modifier = (if (i == 0) first else Modifier).tileFocus("s:${series.id}"),
+                                        modifier = (if (i == 0) first else Modifier).leftToSide(zones, i % posterCols == 0).tileFocus("s:${series.id}"),
                                         onClick = { onOpenSeries(series.id, series.name) },
                                     )
                                 }
@@ -470,7 +470,7 @@ fun BrowseScreen(
                                         logo = ch.logo,
                                         nowPlaying = state.nowPlaying[ch.id],
                                         width = liveW,
-                                        modifier = (if (i == 0) first else Modifier).tileFocus("l:${ch.id}"),
+                                        modifier = (if (i == 0) first else Modifier).leftToSide(zones, i % liveCols == 0).tileFocus("l:${ch.id}"),
                                         onClick = { vm.live.play(context, c.items, i) },
                                         onLongClick = { menu = BrowseMenu.Channel(ch) },
                                     )
