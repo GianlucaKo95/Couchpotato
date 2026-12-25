@@ -42,20 +42,28 @@ export class BrowseScreen {
       }, this.editing ? 'Fertig' : 'Bearbeiten'));
     let side;
     if (this.editing) {
-      const all = model.allCategories(this.kind);
+      const all = model.orderedCategories(this.kind);
       const shown = all.filter((c) => !model.isHidden(this.kind, c)).length;
       side = [
         head,
         h('div.buttons.cats-bulk', { dataset: { row: 'cats-bulk' } },
           h('button.pill.focusable', { dataset: { fid: 'cats-off' }, onclick: () => model.setHidden(this.kind, all, true) }, 'Alle aus'),
-          h('button.pill.focusable', { dataset: { fid: 'cats-on' }, onclick: () => model.setHidden(this.kind, all, false) }, 'Alle an')),
-        h('p.cats-hint', null, `OK schaltet eine Kategorie an oder aus · ${shown} von ${all.length} sichtbar`),
+          h('button.pill.focusable', { dataset: { fid: 'cats-on' }, onclick: () => model.setHidden(this.kind, all, false) }, 'Alle an'),
+          model.hasOwnOrder(this.kind) ? h('button.pill.focusable', { dataset: { fid: 'cats-reset' }, onclick: () => { model.setCategoryOrder(this.kind, null); app.toast('Reihenfolge des Anbieters'); } }, 'Reihenfolge zurücksetzen') : null),
+        h('p.cats-hint', null, this.moving
+          ? '▲▼ verschiebt · OK oder Zurück: fertig'
+          : `OK: an oder aus · lange OK: verschieben · ${shown} von ${all.length} sichtbar`),
         all.map((c) => {
           const hidden = model.isHidden(this.kind, c);
-          return h('button.cat.focusable.edit', {
-            class: hidden ? 'off' : '', dataset: { fid: 'cat-' + c.id },
-            onclick: () => model.setHidden(this.kind, [c], !hidden),
-          }, h('span.cat-name', null, c.name), h('span.cat-state', null, hidden ? 'aus' : 'an'));
+          const moving = this.moving === c.id;
+          const btn = h('button.cat.focusable.edit', {
+            class: (hidden ? 'off' : '') + (moving ? ' moving' : ''), dataset: { fid: 'cat-' + c.id },
+            onclick: () => (moving ? this.stopMove() : model.setHidden(this.kind, [c], !hidden)),
+          }, h('span.cat-name', null, c.name), h('span.cat-state', null, moving ? '▲▼' : hidden ? 'aus' : 'an'));
+          return holdMenu(btn, c.name, () => [
+            ['Verschieben', () => this.startMove(c)],
+            [hidden ? 'Einblenden' : 'Ausblenden', () => model.setHidden(this.kind, [c], !hidden)],
+          ]);
         }),
       ];
     } else {
@@ -85,14 +93,44 @@ export class BrowseScreen {
 
   toggleEdit() {
     this.editing = !this.editing;
+    this.moving = null;
     app.refresh();
     F.restore('cats-edit', this.side);
   }
 
   /** Back while editing ends editing (the focus itself is kept in the list by the locked zone). */
   onKey(code) {
+    if (this.moving) {
+      if (code === K.UP || code === K.DOWN) { this.moveBy(code === K.UP ? -1 : 1); return true; }
+      if (code === K.ENTER || code === K.BACK) { this.stopMove(); return true; }
+      if (code === K.LEFT || code === K.RIGHT) return true;
+    }
     if (this.editing && code === K.BACK) { this.toggleEdit(); return true; }
     return false;
+  }
+
+  // sorting – the same order list Fire TV and iPhone use (catOrder_<kind>, synced in the household)
+  startMove(c) {
+    this.moving = c.id;
+    app.refresh();
+    F.restore('cat-' + c.id, this.side);
+  }
+
+  stopMove() {
+    const id = this.moving;
+    this.moving = null;
+    app.refresh();
+    F.restore('cat-' + id, this.side);
+  }
+
+  moveBy(step) {
+    const ids = model.orderedCategories(this.kind).map((c) => c.id);
+    const i = ids.indexOf(this.moving), j = i + step;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    ids[i] = ids[j]; ids[j] = this.moving;
+    model.setCategoryOrder(this.kind, ids);
+    app.refresh();
+    F.restore('cat-' + this.moving, this.side);
   }
 
   title() {

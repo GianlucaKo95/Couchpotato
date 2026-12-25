@@ -377,3 +377,5 @@ body.playing .toast { z-index: 60; }
 .nav-label { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-sum { display: block; font-size: var(--tv-text-min); color: var(--muted); font-weight: 400; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cat.nav.focused .nav-sum { color: var(--on-accent); }
+.cat.edit.moving { background: var(--tile); box-shadow: inset 0 0 0 var(--tv-focus-ring) var(--accent); }
+.cat.edit.moving.focused { background: var(--accent); }

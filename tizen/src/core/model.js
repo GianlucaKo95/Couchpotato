@@ -180,10 +180,11 @@ export class Model {
 
   async refreshCatalog(force) {
     const client = this.client;
-    if (!client || this.catalogBusy) return;
+    // a run that never ended (older TVs) must not block every later one
+    if (!client || (this.catalogBusy && Date.now() - this.catalogBusy < 6 * 60e3)) return;
     const age = Date.now() - (this.catalog.fetchedAt || 0);
     if (!force && this.catalog.entries.length && age < 24 * 3600e3) return;
-    this.catalogBusy = true;
+    this.catalogBusy = Date.now();
     this.status = 'Katalog wird geladen …';
     this.emit();
     try {
@@ -196,7 +197,7 @@ export class Model {
     } catch (e) {
       this.status = e.message || String(e);
     } finally {
-      this.catalogBusy = false;
+      this.catalogBusy = 0;
       this.emit();
     }
   }
@@ -357,6 +358,24 @@ export class Model {
   }
 
   allCategories(kind) { return this.catalog.categories[kind] || []; }
+
+  /** All categories of a kind in the household's own order (catOrder_<kind>, shared with Fire TV and iPhone). */
+  orderedCategories(kind) {
+    const all = this.allCategories(kind);
+    const order = this.data.json('couchpotato', 'catOrder_' + kind);
+    if (!Array.isArray(order) || !order.length) return all;
+    const rank = new Map(order.map((id, i) => [id, i]));
+    return all.map((c, i) => [c, i]).sort((a, b) => (rank.has(a[0].id) ? rank.get(a[0].id) : 1e9) - (rank.has(b[0].id) ? rank.get(b[0].id) : 1e9) || a[1] - b[1]).map((x) => x[0]);
+  }
+
+  hasOwnOrder(kind) { const o = this.data.json('couchpotato', 'catOrder_' + kind); return Array.isArray(o) && o.length > 0; }
+
+  /** ids = the whole list in the new order; null = back to the provider's order. */
+  setCategoryOrder(kind, ids) {
+    if (ids) this.data.setJSON('couchpotato', 'catOrder_' + kind, ids); else this.data.remove('couchpotato', 'catOrder_' + kind);
+    this.memo.clear();
+    this.syncSoon();
+  }
 
   titlesIn(kind, cat) {
     return this.memoized(`t${kind}:${cat.id}`, () => ((this.index.byCategory[kind] || {})[cat.id] || []).filter((e) => this.allowed(e)));
