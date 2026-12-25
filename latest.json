@@ -1,8 +1,8 @@
 {
- "version": "1.0.29",
- "build": 29,
+ "version": "1.0.30",
+ "build": 30,
  "js": "app.js",
  "css": "style.css",
- "jsSha256": "849e7d2575012d25112dc2b22b846686a6c7c2eced736a4598420f2a45cc0a75",
+ "jsSha256": "a9d497aebf684de444290a04c8372fa4e262362001496fd82e536a26a5376822",
  "cssSha256": "624f67414e8c8c783512767232183f6753b83649b4fa74646a91d30d9ebcbedd"
 }
