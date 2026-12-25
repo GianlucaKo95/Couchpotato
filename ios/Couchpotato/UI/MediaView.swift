@@ -269,6 +269,7 @@ struct MovieDetail: View {
                     HStack(spacing: 12) {
                         ListButton(entry: entry)
                         PlayOnTVButton { model.tvBody(movie: entry) }
+                        if let id = info?.trailer { TrailerButton(id: id) }
                     }
                     if let info {
                         if let plot = info.plot { Text(plot).font(.body).foregroundStyle(Theme.text) }
@@ -312,6 +313,19 @@ struct MovieDetail: View {
     }
 }
 
+/// Trailer on YouTube (app or browser) – the provider's youtube_trailer; not for kids' profiles.
+struct TrailerButton: View {
+    @EnvironmentObject private var model: AppModel
+    let id: String
+
+    var body: some View {
+        if !model.profile.kid, let url = URL(string: "https://www.youtube.com/watch?v=\(id)") {
+            Link(destination: url) { Label("Trailer", systemImage: "film") }
+                .buttonStyle(QuietButton())
+        }
+    }
+}
+
 struct ListButton: View {
     @EnvironmentObject private var model: AppModel
     let entry: Entry
@@ -347,6 +361,7 @@ struct SeriesDetail: View {
                 HStack(spacing: 12) {
                     ListButton(entry: entry)
                     if let info, let next = nextEpisode(info) { PlayOnTVButton { model.tvBody(episode: next, series: info) } }
+                    if let id = info?.trailer { TrailerButton(id: id) }
                 }
                 if let plot = info?.plot { Text(plot).foregroundStyle(Theme.text) }
 

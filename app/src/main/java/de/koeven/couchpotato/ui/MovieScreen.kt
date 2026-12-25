@@ -211,16 +211,7 @@ fun MovieScreen(
                         }
                         MyListAction(vm, de.koeven.couchpotato.data.SearchEntry.KIND_MOVIE, movieId)
                         info?.trailer?.takeIf { gate == ProfilesController.Gate.Allowed }?.let { yt ->
-                            SideAction("Trailer") {
-                                val ok = runCatching {
-                                    de.koeven.couchpotato.data.ScreenTime.leaveLauncher(context)   // kids: screen time runs from here
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$yt"))
-                                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                    )
-                                }.isSuccess
-                                if (!ok) Notice.show("Keine App für YouTube-Trailer installiert")
-                            }
+                            SideAction("Trailer") { openTrailer(context, yt) }
                         }
                     }
                 }
@@ -325,3 +316,14 @@ private fun Credits(label: String, text: String) {
 
 private fun duration(min: Int): String =
     if (min >= 60) "${min / 60} Std. ${min % 60} Min." else "$min Min."
+
+/** Trailer in the YouTube app (or whatever opens YouTube links on this device). */
+internal fun openTrailer(context: android.content.Context, yt: String) {
+    val ok = runCatching {
+        de.koeven.couchpotato.data.ScreenTime.leaveLauncher(context)   // kids: screen time runs from here
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=$yt")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.isSuccess
+    if (!ok) Notice.show("Keine App für YouTube-Trailer installiert")
+}

@@ -10,6 +10,15 @@ struct Episode: Hashable, Identifiable {
     let duration: Int     // seconds
 }
 
+/// YouTube id from what providers put in youtube_trailer: an id, or a youtube.com / youtu.be link.
+func trailerId(_ raw: String?) -> String? {
+    guard let t = raw?.trimmingCharacters(in: .whitespaces), !t.isEmpty else { return nil }
+    if let r = t.range(of: #"(?:v=|youtu\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})"#, options: .regularExpression) {
+        return String(t[r].suffix(11))
+    }
+    return t.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil ? t : nil
+}
+
 struct SeriesInfo {
     let id: Int64
     let name: String
@@ -20,6 +29,7 @@ struct SeriesInfo {
     let cast: String?
     let rating: Float
     let episodes: [Episode]   // by season, then number
+    var trailer: String? = nil   // YouTube id (provider's youtube_trailer)
 
     var seasons: [Int] { Array(Set(episodes.map(\.season))).sorted() }
 
@@ -65,7 +75,8 @@ struct SeriesInfo {
             year: yearRaw.map { String($0.prefix(4)) }.flatMap { $0.allSatisfy(\.isNumber) ? $0 : nil },
             cast: s(info?["cast"]),
             rating: min(max(s(info?["rating"]).flatMap { Float($0.replacingOccurrences(of: ",", with: ".")) } ?? 0, 0), 10),
-            episodes: episodes
+            episodes: episodes,
+            trailer: trailerId(s(info?["youtube_trailer"])) ?? trailerId(s(info?["trailer"]))
         )
     }
 }
@@ -77,13 +88,15 @@ struct MovieInfo {
     let genre: String?
     let duration: String?
     let backdrop: String?
+    var trailer: String? = nil   // YouTube id (provider's youtube_trailer)
 
     static func parse(_ data: Data) -> MovieInfo? {
         guard let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let i = root["info"] as? [String: Any] else { return nil }
         let s = XtreamClient.string
         let backdrop = (i["backdrop_path"] as? [String])?.first ?? s(i["backdrop_path"])
         return MovieInfo(plot: s(i["plot"]) ?? s(i["description"]), cast: s(i["cast"]) ?? s(i["actors"]), director: s(i["director"]),
-                         genre: s(i["genre"]), duration: s(i["duration"]), backdrop: backdrop.flatMap { $0.hasPrefix("http") ? $0 : nil })
+                         genre: s(i["genre"]), duration: s(i["duration"]), backdrop: backdrop.flatMap { $0.hasPrefix("http") ? $0 : nil },
+                         trailer: trailerId(s(i["youtube_trailer"])) ?? trailerId(s(i["trailer"])))
     }
 }
 

@@ -38,3 +38,25 @@ export async function resume(p) {
   }
   player.playVod(p.item, start);
 }
+
+/**
+ * Trailer in the TV's YouTube app. Samsung documents no way to open one video directly, so it is
+ * tried in steps: the video in YouTube, otherwise YouTube itself (then search the title there).
+ */
+export function openTrailer(id, title) {
+  const YT = '111299001912';   // YouTube on Samsung TVs
+  const fail = () => app.toast('YouTube lässt sich auf diesem Fernseher nicht öffnen', 5000);
+  const justYouTube = () => {
+    try {
+      tizen.application.launch(YT, () => app.toast(`YouTube ist offen – nach „${title}“ suchen`, 6000), fail);
+    } catch (e) { fail(); }
+  };
+  try {
+    const data = [new tizen.ApplicationControlData('PAYLOAD', ['#play=' + id])];
+    const ctl = new tizen.ApplicationControl('http://tizen.org/appcontrol/operation/view', 'https://www.youtube.com/watch?v=' + id, null, null, data);
+    tizen.application.launchAppControl(ctl, YT, () => {}, justYouTube);
+  } catch (e) {
+    if (typeof tizen === 'undefined') { window.open('https://www.youtube.com/watch?v=' + id, '_blank'); return; }
+    justYouTube();
+  }
+}

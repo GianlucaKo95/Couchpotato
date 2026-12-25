@@ -37,6 +37,7 @@ export function parseSeries(root, id, fallbackName) {
     year: yearRaw && /^\d{4}/.test(yearRaw) ? yearRaw.slice(0, 4) : null, cast: str(info.cast),
     rating: Math.min(Math.max(num(str(info.rating)), 0), 10),
     backdrop: http(Array.isArray(info.backdrop_path) ? info.backdrop_path[0] : str(info.backdrop_path)),
+    trailer: trailerId(info.youtube_trailer) || trailerId(info.trailer),
     episodes,
   };
 }
@@ -51,6 +52,15 @@ export function episodeItem(s, e) {
   };
 }
 
+/** YouTube id from what providers put in youtube_trailer: an id, or a youtube.com / youtu.be link. */
+export function trailerId(raw) {
+  const t = str(raw);
+  if (!t) return null;
+  const m = t.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([A-Za-z0-9_-]{11})/);
+  if (m) return m[1];
+  return /^[A-Za-z0-9_-]{11}$/.test(t) ? t : null;
+}
+
 export function parseMovie(root) {
   const i = root && root.info;
   if (!i || typeof i !== 'object') return null;
@@ -58,6 +68,7 @@ export function parseMovie(root) {
   return {
     plot: str(i.plot) || str(i.description), cast: str(i.cast) || str(i.actors), director: str(i.director),
     genre: str(i.genre), duration: str(i.duration), backdrop: http(backdrop),
+    trailer: trailerId(i.youtube_trailer) || trailerId(i.trailer),
   };
 }
 
