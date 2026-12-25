@@ -31,7 +31,7 @@ export class BrowseScreen {
     el.className = 'screen browse' + (this.editing ? ' editing' : '');
     const kid = model.profile.kid;
     const catBtn = (id, name, fid) => h('button.cat.focusable', {
-      class: this.cat === id && !this.editing ? 'on' : '', dataset: { fid },
+      class: this.cat === id && !this.editing ? 'on' : '', dataset: { fid, right: '' },
       onclick: () => this.select(id),
     }, name);
     const head = h('div.cats-head', { dataset: { row: 'cats-head' } },

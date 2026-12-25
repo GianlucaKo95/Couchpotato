@@ -259,7 +259,12 @@ class App {
   navigate(code) {
     switch (code) {
       case K.LEFT: F.move('left'); return true;
-      case K.RIGHT: F.move('right'); return true;
+      case K.RIGHT: {
+        // a category or settings page (data-right): ▶ opens it and goes into it, like OK
+        const el = F.focused();
+        if (el && el.dataset.right != null) { el.click(); return true; }
+        F.move('right'); return true;
+      }
       case K.UP: F.move('up'); return true;
       case K.DOWN: F.move('down'); return true;
       case K.CH_UP: F.page('up'); return true;       // P+ / P−: a page at a time

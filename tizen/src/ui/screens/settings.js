@@ -53,7 +53,7 @@ export class SettingsScreen {
       h('aside.settings-menu', { dataset: { zone: 'settings-menu' } }, PAGES.map(([id, label, group], i) => [
         i === 0 || PAGES[i - 1][2] !== group ? h('div.menu-group', null, group) : null,
         h('button.cat.focusable.nav', {
-          class: this.page === id ? 'on' : '', dataset: { fid: 'page-' + id }, onclick: () => this.open(id),
+          class: this.page === id ? 'on' : '', dataset: { fid: 'page-' + id, right: '' }, onclick: () => this.open(id),
         }, h('span.nav-label', null, label), h('span.nav-sum', null, this.summary(id))),
       ])),
       h('div.vscroll.settings-body', { dataset: { sid: 'sb-' + this.page, pad: '180', zone: 'settings-body' } }, this.body()));

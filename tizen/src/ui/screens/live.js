@@ -51,7 +51,7 @@ export class LiveScreen {
     this.defaultFid = this.preview ? 'lch-' + this.preview.id : channels[0] ? 'lch-' + channels[0].id : null;
     el.append(
       h('aside.vscroll.cats', { dataset: { sid: 'lcats', pad: '200' } }, cats.map((c) => h('button.cat.focusable', {
-        class: c.id === this.cat ? 'on' : '', dataset: { fid: 'lcat-' + c.id }, onclick: () => this.select(c.id),
+        class: c.id === this.cat ? 'on' : '', dataset: { fid: 'lcat-' + c.id, right: '' }, onclick: () => this.select(c.id),
       }, c.name))),
       h('div.vscroll.channels', { dataset: { sid: 'lch-' + this.cat, pad: '200' } }, channels.map((c, i) => this.channelRow(c, i, channels))),
       this.previewPanel());
