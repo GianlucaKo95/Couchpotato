@@ -132,8 +132,7 @@ export class LiveScreen {
     if (reason) { app.toast(reason); return; }
     const url = model.streamURL(liveItem(c));
     if (!url) { app.toast('Zum Abspielen braucht es den IPTV-Zugang (Einstellungen).'); return; }
-    this.preview = c;
-    model.rememberWatched(c);
+    this.preview = c;   // "zuletzt gesehen" only counts full screen (player.js), not the preview
     document.body.classList.add('previewing');
     let retried = false;
     engine.on('error', () => {
