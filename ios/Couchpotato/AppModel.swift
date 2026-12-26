@@ -173,7 +173,7 @@ final class AppModel: ObservableObject {
             },
         ]
         Task {
-            if let c = await catalogStore.load() { catalog = c }
+            if let c = await catalogStore.load() { catalog = withChannelNames(c) }
         }
         // kids: playing time counts against the day's screen time
         screenTicker = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
@@ -427,7 +427,7 @@ final class AppModel: ObservableObject {
         let kid = kidAllowed
         return arr.compactMap { o in
             guard let id = (o["id"] as? NSNumber)?.int64Value, seen.insert(id).inserted else { return nil }
-            let c = LiveChannel(id: id, name: Names.display(o["name"] as? String ?? ""), logo: o["logo"] as? String, cat: o["cat"] as? String)
+            let c = LiveChannel(id: id, name: channelNames[id] ?? Names.display(o["name"] as? String ?? ""), logo: o["logo"] as? String, cat: o["cat"] as? String)
             if let kid, !kid.contains("l:\(c.cat ?? "")") { return nil }
             return c
         }
@@ -479,7 +479,7 @@ final class AppModel: ObservableObject {
             do {
                 async let tsv = tv.get("/catalog", timeout: 120)
                 async let cats = tv.get("/categories")
-                catalog = try await catalogStore.store(tsvData: tsv, categories: cats, modified: tvDate, source: "Fernseher „\(tv.name)“")
+                catalog = withChannelNames(try await catalogStore.store(tsvData: tsv, categories: cats, modified: tvDate, source: "Fernseher „\(tv.name)“"))
                 return
             } catch {
                 continue
@@ -492,7 +492,7 @@ final class AppModel: ObservableObject {
         }
         if !force, !catalog.entries.isEmpty, Date().timeIntervalSince(catalog.fetchedAt) < Double(Prefs.catalogHours) * 3600 { return }
         do {
-            catalog = try await catalogStore.download(XtreamClient(login: login, background: background))
+            catalog = withChannelNames(try await catalogStore.download(XtreamClient(login: login, background: background)))
         } catch {
             if !background { notice = error.localizedDescription }
         }
@@ -590,10 +590,56 @@ final class AppModel: ObservableObject {
             memo["mylist"] = nil; memo["foryou"] = nil
         case _ where file.hasPrefix("progress") || file.hasPrefix("history") || file.hasPrefix("watched") || file.hasPrefix("watchlist"):
             return                                       // another profile's data – nothing on screen changes
+        case "couchpotato":
+            if data.string("couchpotato", "channelNames") != namesRaw { catalog = withChannelNames(catalog) } else { memo = [:] }
         default:
             memo = [:]
         }
         objectWillChange.send()
+    }
+
+    // MARK: own channel names (AP-1.8) – in the household, so every device shows them
+
+    private var namesRaw: String?
+    private var namesCache: [Int64: String] = [:]
+
+    var channelNames: [Int64: String] {
+        let raw = data.string("couchpotato", "channelNames")
+        if raw != namesRaw {
+            namesRaw = raw
+            let o = (raw?.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: String] } ?? [:]
+            namesCache = Dictionary(uniqueKeysWithValues: o.compactMap { k, v in Int64(k).map { ($0, v) } })
+        }
+        return namesCache
+    }
+
+    private func withChannelNames(_ c: Catalog) -> Catalog {
+        let names = channelNames
+        var c = c
+        guard !names.isEmpty || c.entries.contains(where: { $0.provName != nil }) else { return c }
+        c.entries = c.entries.map { e in
+            guard e.kind == Entry.live else { return e }
+            var e = e
+            if e.provName == nil, names[e.itemId] != nil { e.provName = e.name; e.provNorm = e.norm }
+            if let own = names[e.itemId] {
+                e.name = own
+                e.norm = (e.provNorm ?? e.norm) + " " + Catalog.normalize(own)
+            } else if let p = e.provName {
+                e.name = p; e.norm = e.provNorm ?? e.norm; e.provName = nil; e.provNorm = nil
+            }
+            return e
+        }
+        return c
+    }
+
+    /// Empty name = the provider's name again.
+    func renameChannel(_ id: Int64, _ name: String) {
+        var names = channelNames
+        let clean = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+        if clean.isEmpty { names[id] = nil } else { names[id] = clean }
+        let json = (try? JSONSerialization.data(withJSONObject: Dictionary(uniqueKeysWithValues: names.map { (String($0.key), $0.value) }))).flatMap { String(data: $0, encoding: .utf8) }
+        data.setString("couchpotato", "channelNames", json)
+        catalog = withChannelNames(catalog)
     }
 
     func playMovie(_ e: Entry) {

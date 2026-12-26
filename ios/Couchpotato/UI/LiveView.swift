@@ -7,6 +7,8 @@ struct LiveView: View {
     @Environment(\.verticalSizeClass) private var vertical
     @State private var query = ""
     @State private var categoryId: String?
+    @State private var renaming: LiveChannel?
+    @State private var newName = ""
 
     private static let favs = LiveCategory(id: "_favs", name: "Favoriten")
     private static let recentCat = LiveCategory(id: "_recent", name: "Zuletzt gesehen")
@@ -40,6 +42,17 @@ struct LiveView: View {
                 .navigationTitle("Live TV")
                 .navigationBarTitleDisplayMode(vertical == .compact ? .inline : .large)
                 .toolbar { ToolbarItem(placement: .topBarTrailing) { TopButtons() } }
+                // AP-1.8 – own name for a channel, shared in the household
+                .alert("Sender umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+                    TextField("Name", text: $newName)
+                    Button("Speichern") { if let c = renaming { model.renameChannel(c.id, newName) }; renaming = nil }
+                    if let c = renaming, model.channelNames[c.id] != nil {
+                        Button("Name des Anbieters", role: .destructive) { model.renameChannel(c.id, ""); renaming = nil }
+                    }
+                    Button("Abbrechen", role: .cancel) { renaming = nil }
+                } message: {
+                    Text("Der neue Name gilt auf allen Geräten im Haushalt.")
+                }
         }
     }
 
@@ -133,6 +146,9 @@ struct LiveView: View {
         }
         .contextMenu {
             FavoriteButton(channel: c)
+            if !model.profile.kid {
+                Button { newName = c.name; renaming = c } label: { Label("Umbenennen", systemImage: "pencil") }
+            }
             TVMenuItems(body: model.tvBody(channel: c))
         }
     }

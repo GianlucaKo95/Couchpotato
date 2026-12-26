@@ -7,14 +7,17 @@ struct Entry: Hashable, Identifiable {
     let itemId: Int64
     let ext: String
     let image: String?
-    let name: String
-    let norm: String
+    var name: String
+    var norm: String
     let cat: String?
     let added: Int64          // unix seconds (films: added, series: last change)
     let rating: Float
     let genre: String?
     let year: String?
     let tmdb: Int64?
+    /// AP-1.8 – the provider's name and search text while a channel has a name of its own.
+    var provName: String? = nil
+    var provNorm: String? = nil
 
     var id: String { "\(kind):\(itemId)" }
     var categoryKey: String { "\(kind):\(cat ?? "")" }
@@ -54,7 +57,7 @@ struct Catalog {
 
     static func tsvLine(_ e: Entry) -> String {
         func clean(_ s: String?) -> String { (s ?? "").replacingOccurrences(of: "\t", with: " ").replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\r", with: " ") }
-        return [String(e.kind), String(e.itemId), clean(e.ext), clean(e.image), clean(e.name), e.norm, clean(e.cat), String(e.added),
+        return [String(e.kind), String(e.itemId), clean(e.ext), clean(e.image), clean(e.provName ?? e.name), e.provNorm ?? e.norm, clean(e.cat), String(e.added),
                 e.rating > 0 ? String(format: "%.1f", e.rating) : "", clean(e.genre), e.year ?? "", e.tmdb.map(String.init) ?? ""].joined(separator: "\t")
     }
 
