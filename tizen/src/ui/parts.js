@@ -4,6 +4,7 @@ import { model } from '../core/model.js';
 import { gate } from '../core/gate.js';
 import { local } from '../core/storage.js';
 import { app } from './app.js';
+import { askText } from './widgets.js';
 
 /** Long OK on [el] opens a menu (actions computed when it opens). */
 export function holdMenu(el, title, actions) {
@@ -21,6 +22,14 @@ export const listAction = (e) => (model.onList(e)
 export const favAction = (c) => (model.isFavorite(c)
   ? ['Aus Favoriten entfernen', () => { model.toggleFavorite(c); app.toast('Aus Favoriten entfernt'); }]
   : ['Zu Favoriten hinzufügen', () => { model.toggleFavorite(c); app.toast('Zu Favoriten hinzugefügt'); }]);
+
+/** AP-1.8 – own name for a channel (empty = the provider's name again). */
+export const renameAction = (c) => ['Umbenennen', async () => {
+  const name = await askText('Sender umbenennen', c.name, 'Leer lassen für den Namen des Anbieters');
+  if (name == null) return;
+  model.renameChannel(c.id, name);
+  app.toast(name.trim() ? 'Umbenannt' : 'Name des Anbieters wiederhergestellt');
+}];
 
 const allowedImages = new Set();
 
@@ -69,7 +78,7 @@ export function channelCard(c, onclick, fid, now) {
   return holdMenu(h('button.channel.focusable', { dataset: { fid: fid || 'ch-' + c.id }, onclick },
     h('div.logo-tile', null, img(c.logo, 'logo-pic', h('div.ch-name', null, c.name))),
     h('div.caption', null, c.name),
-    now ? h('div.sub', null, now) : null), c.name, () => [favAction(c)]);
+    now ? h('div.sub', null, now) : null), c.name, () => (model.profile.kid ? [favAction(c)] : [favAction(c), renameAction(c)]));
 }
 
 /** A titled horizontal row. */

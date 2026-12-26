@@ -72,6 +72,21 @@ export function askPin(title, { setNew = false, check } = {}) {
   });
 }
 
+/** Asks for a line of text (TV keyboard). resolve(text) or resolve(null). */
+export function askText(title, value, hint) {
+  return new Promise((resolve) => {
+    let d, text = value || '';
+    const done = (v) => { d.close(); resolve(v); };
+    const f = field('Name', text, { fid: 'ask-field', onchange: (v) => { text = v; }, onsubmit: (v) => done(v) });
+    d = app.dialog([h('h2', null, title), hint ? h('p.muted', null, hint) : null, f,
+      h('div.buttons', { dataset: { row: 'askbtn' } },
+        h('button.btn.primary.focusable', { dataset: { fid: 'ask-ok' }, onclick: () => done(text) }, h('span', null, 'Speichern')),
+        h('button.btn.focusable', { dataset: { fid: 'ask-cancel' }, onclick: () => done(null) }, h('span', null, 'Abbrechen')))],
+    { onBack: () => done(null) });
+    F.restore('ask-field', d.box);
+  });
+}
+
 export function section(title, ...children) {
   return h('section.settings-section', null, title ? h('h2', null, title) : null, children);
 }

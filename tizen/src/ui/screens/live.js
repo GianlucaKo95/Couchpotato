@@ -9,7 +9,7 @@ import { LIVE } from '../../core/catalog.js';
 import { checkLock } from '../kid.js';
 import { engine, PREVIEW_WAYS, previewWay, setPreviewWay } from '../engine.js';
 import { player } from '../player.js';
-import { img, emptyState, holdMenu, favAction } from '../parts.js';
+import { img, emptyState, holdMenu, favAction, renameAction } from '../parts.js';
 import { hhmm, isNow, progressOf } from '../../core/epg.js';
 import { local } from '../../core/storage.js';
 
@@ -68,7 +68,7 @@ export class LiveScreen {
     h('div.chrow-logo', null, img(c.logo, 'logo-pic', h('div.ch-name.small', null, c.name))),
     h('div.chrow-text', null, h('div.chrow-name', null, c.name, model.isFavorite(c) ? icon('star', 'fav') : null), now ? h('div.chrow-now', null, now.title) : null));
     btn.addEventListener('focused', () => this.focusChannel(c, list));
-    return holdMenu(btn, c.name, () => [favAction(c)]);
+    return holdMenu(btn, c.name, () => (model.profile.kid ? [favAction(c)] : [favAction(c), renameAction(c)]));
   }
 
   previewPanel() {

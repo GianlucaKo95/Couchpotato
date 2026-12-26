@@ -9,7 +9,7 @@ import { EpgStore } from './epg.js';
 import { gate } from './gate.js';
 import { recommend } from './recommender.js';
 import { sha256Hex } from './crypto.js';
-import { display } from './names.js';
+import { display, normalize } from './names.js';
 
 export const ANIMALS = 12;
 
@@ -113,6 +113,10 @@ export class Model {
     } else if (file && /^(progress|history|watched|watchlist)/.test(file)) {
       return; // another profile's data
     } else {
+      if (file === 'couchpotato' && this.data.value('couchpotato', 'channelNames') !== this._namesRaw) {
+        this.applyChannelNames();
+        this.index = buildIndex(this.catalog.entries);
+      }
       this.memo.clear();
     }
     this.emit();
@@ -130,8 +134,44 @@ export class Model {
 
   setCatalog(c) {
     this.catalog = c;
+    this.applyChannelNames();
     this.index = buildIndex(c.entries);
     this.memo.clear();
+  }
+
+  // AP-1.8 – own channel names, kept in the household ("couchpotato" → "channelNames": id → name),
+  // so every device shows them; the provider's name stays searchable.
+  get channelNames() {
+    const raw = this.data.value('couchpotato', 'channelNames');
+    if (raw !== this._namesRaw) {
+      this._namesRaw = raw;
+      try { this._names = raw ? JSON.parse(raw) : {}; } catch (e) { this._names = {}; }
+    }
+    return this._names || {};
+  }
+
+  channelName(id, name) { const n = this.channelNames[id]; return n || name; }
+
+  applyChannelNames() {
+    const names = this.channelNames;
+    for (const e of this.catalog.entries) {
+      if (e.kind !== 'l') continue;
+      if (e.provName == null) { e.provName = e.name; e.provNorm = e.norm; }
+      const own = names[e.itemId];
+      e.name = own || e.provName;
+      e.norm = own ? e.provNorm + ' ' + normalize(own) : e.provNorm;
+    }
+  }
+
+  renameChannel(id, name) {
+    const names = Object.assign({}, this.channelNames);
+    const clean = String(name || '').trim().slice(0, 60);
+    if (clean) names[id] = clean; else delete names[id];
+    this.data.setString('couchpotato', 'channelNames', JSON.stringify(names));
+    this.applyChannelNames();
+    this.index = buildIndex(this.catalog.entries);
+    this.memo.clear();
+    this.emit();
   }
 
   // MARK: demo (no IPTV account)
@@ -453,7 +493,7 @@ export class Model {
       const id = Number(o && o.id);
       if (!isFinite(id) || seen.has(id)) return null;
       seen.add(id);
-      const c = { id, name: display(o.name || ''), logo: o.logo || null, cat: o.cat || null };
+      const c = { id, name: this.channelName(id, display(o.name || '')), logo: o.logo || null, cat: o.cat || null };
       if (kid && !kid.has('l:' + (c.cat || ''))) return null;
       return c;
     }).filter(Boolean);
