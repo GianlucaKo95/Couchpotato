@@ -9,6 +9,7 @@ import { model, isFinished, liveItem } from '../core/model.js';
 import { hhmm, isNow, progressOf } from '../core/epg.js';
 import { local } from '../core/storage.js';
 import { img } from './parts.js';
+import { checkLock } from './kid.js';
 
 class Player {
   constructor() {
@@ -19,7 +20,7 @@ class Player {
   // MARK: start / stop
   playVod(item, start = 0, queue = []) {
     const reason = model.lockReason();
-    if (reason) { app.toast(reason); return; }
+    if (reason) { checkLock(); return; }
     const url = model.streamURL(item);
     if (!url) { app.toast('Zum Abspielen braucht es den IPTV-Zugang (Einstellungen).'); return; }
     this.begin('vod');
@@ -33,7 +34,7 @@ class Player {
 
   playLive(list, channel, category, { reuseCurrent = false } = {}) {
     const reason = model.lockReason();
-    if (reason) { app.toast(reason); return; }
+    if (reason) { checkLock(); return; }
     if (!model.streamURL(liveItem(channel))) { app.toast('Zum Abspielen braucht es den IPTV-Zugang (Einstellungen).'); return; }
     this.begin('live');
     this.list = list.length ? list : [channel];
@@ -57,6 +58,7 @@ class Player {
     this.mode = mode;
     this.active = true;
     this.retried = false;
+    this.warned5 = false;
     document.body.classList.add('playing');
     this.el = h('div.player-ui');
     document.body.appendChild(this.el);
@@ -116,7 +118,9 @@ class Player {
     if (!this.active || engine.paused) return;
     model.addWatchTime(30);
     const reason = model.lockReason();
-    if (reason) { this.stop(); app.toast(reason, 6000); }
+    if (reason) { this.stop(); checkLock(); return; }
+    const left = model.minutesLeft();
+    if (left != null && left <= 5 && !this.warned5) { this.warned5 = true; app.toast('Noch 5 Minuten Bildschirmzeit', 6000); }
   }
 
   failed(e) {

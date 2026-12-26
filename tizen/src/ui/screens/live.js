@@ -6,6 +6,7 @@ import * as F from '../focus.js';
 import { K } from '../keys.js';
 import { model, liveItem } from '../../core/model.js';
 import { LIVE } from '../../core/catalog.js';
+import { checkLock } from '../kid.js';
 import { engine, PREVIEW_WAYS, previewWay, setPreviewWay } from '../engine.js';
 import { player } from '../player.js';
 import { img, emptyState, holdMenu, favAction } from '../parts.js';
@@ -128,8 +129,7 @@ export class LiveScreen {
       player.playLive(list, c, (this.categories.find((x) => x.id === this.cat) || {}).name, { reuseCurrent: true });
       return;
     }
-    const reason = model.lockReason();
-    if (reason) { app.toast(reason); return; }
+    if (model.lockReason()) { checkLock(); return; }
     const url = model.streamURL(liveItem(c));
     if (!url) { app.toast('Zum Abspielen braucht es den IPTV-Zugang (Einstellungen).'); return; }
     this.preview = c;   // "zuletzt gesehen" only counts full screen (player.js), not the preview

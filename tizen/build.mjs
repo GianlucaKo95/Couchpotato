@@ -22,6 +22,8 @@ await build({
     __CP_SUPABASE_URL__: JSON.stringify(process.env.SUPABASE_URL || ''),
     __CP_SUPABASE_KEY__: JSON.stringify(process.env.SUPABASE_PUBLISHABLE_KEY || ''),
     __CP_VERSION__: JSON.stringify(version),
+    // TMDB key/token from the repo secret TMDB_TOKEN (same as the Fire TV build; empty = TMDB off)
+    __CP_TMDB_TOKEN__: JSON.stringify((process.env.TMDB_TOKEN || '').trim().replace(/"/g, '')),
     // store builds can switch the self-update off: CP_SELF_UPDATE=0
     __CP_SELF_UPDATE__: JSON.stringify(process.env.CP_SELF_UPDATE !== '0'),
   },

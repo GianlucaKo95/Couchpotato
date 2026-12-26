@@ -3,7 +3,8 @@ import { h, clear, icon } from '../dom.js';
 import { app } from '../app.js';
 import { model } from '../../core/model.js';
 import { MOVIE, SERIES } from '../../core/catalog.js';
-import { row, posterCard, continueCard, channelCard, img, button, emptyState } from '../parts.js';
+import { row, posterCard, continueCard, newEpisodesCard, channelCard, img, button, emptyState } from '../parts.js';
+import { avatar } from '../app.js';
 import { player } from '../player.js';
 import { openEntry, resume } from './actions.js';
 
@@ -23,13 +24,15 @@ export class HomeScreen {
         h('p.muted.small', null, 'Couchpotato enthält keine Sender, Filme oder Serien. Du nutzt die App mit deinem eigenen IPTV-Zugang.')));
       return;
     }
+    if (model.profile.kid) { this.renderKid(el); return; }
     const cont = model.continueWatching;
+    const conts = this.continueRow();
     const forYou = model.forYou.items;
     const live = model.favorites.length ? model.favorites : model.recent;
     const hero = cont[0] ? { kind: 'continue', p: cont[0] } : forYou[0] ? { kind: 'entry', e: forYou[0] } : null;
     const scroller = h('div.vscroll.home-scroll', { dataset: { sid: 'home', pad: '160' } },
       hero ? this.hero(hero) : null,
-      row('continue', 'Weiterschauen', cont.map((p) => continueCard(p, () => resume(p)))),
+      row('continue', 'Weiterschauen', conts),
       row('live', model.favorites.length ? 'Lieblingssender' : 'Zuletzt gesehen', live.map((c) => channelCard(c, () => player.playLive(live, c, 'Live TV')))),
       row('foryou', 'Für dich', forYou.map((e) => posterCard(e, () => openEntry(e), 'fy-' + e.id))),
       row('mylist', 'Meine Liste', model.myList.map((e) => posterCard(e, () => openEntry(e), 'ml-' + e.id))),
@@ -47,6 +50,50 @@ export class HomeScreen {
       return;
     }
     el.appendChild(scroller);
+  }
+
+  /**
+   * "Weiterschauen" with new episodes like on the Fire TV: a series in progress that got new
+   * episodes says so and moves to the front; a finished series with new ones gets its own card.
+   */
+  continueRow() {
+    const fresh = model.newEpisodeSeries;
+    const hidden = model.data.stringSet('couchpotato', 'hiddenContinue' + model.profile.suffix);
+    const items = model.continueWatching.map((p) => {
+      const e = p.item.seriesId != null ? fresh.get(p.item.seriesId) : null;
+      return { t: e ? Math.max(p.updatedAt, e.added * 1000) : p.updatedAt, card: continueCard(p, () => resume(p), null, !!e) };
+    });
+    const inProgress = new Set(model.continueWatching.map((p) => p.item.seriesId).filter((x) => x != null));
+    fresh.forEach((e, id) => {
+      const key = 'new:' + id + ':' + e.added;    // shows again with the next new episode
+      if (inProgress.has(id) || hidden.has(key)) return;
+      items.push({ t: e.added * 1000, card: newEpisodesCard(e, () => openEntry(e), () => { model.hideContinue({ item: { key } }); app.toast('Aus „Weiterschauen“ entfernt'); }) });
+    });
+    return items.sort((a, b) => b.t - a.t).slice(0, 40).map((x) => x.card);
+  }
+
+  /** Start screen of a kids profile (Fire TV "Kinderprofil"): hello, four big buttons, a few rows. */
+  renderKid(el) {
+    el.className = 'screen home kid-home';
+    const p = model.profile;
+    const big = (id, label, ic, color, onclick, first) => h('button.kid-big-btn.focusable',
+      { style: { background: color }, dataset: { fid: 'kid-' + id, autofocus: first ? '' : null }, onclick }, icon(ic), h('span', null, label));
+    const cont = this.continueRow();
+    const forYou = model.forYou.items;
+    const live = model.favorites;
+    const nothing = !model.kidAllowed || !model.kidAllowed.size;
+    el.appendChild(h('div.vscroll.home-scroll', { dataset: { sid: 'home', pad: '160' } },
+      h('div.kid-head', null, avatar(p, ''), h('div', null, h('h1', null, `Hallo ${p.name}!`), h('p', null, 'Was möchtest du heute schauen?'))),
+      h('div.kid-big', { dataset: { row: 'kidbig' } },
+        big('movies', 'Filme', 'film', '#FF8A3D', () => app.openTab('movies'), true),
+        big('series', 'Serien', 'tv', '#F25C9A', () => app.openTab('series')),
+        big('live', 'Fernsehen', 'tv', '#2FB36B', () => app.openTab('live')),
+        big('search', 'Suchen', 'search', '#8E6CF0', () => app.openTab('search'))),
+      nothing ? h('p.kid-hint', null, 'Hier ist noch nichts freigegeben. Mama oder Papa können unter Einstellungen Kategorien für dich auswählen.') : null,
+      row('continue', 'Weiterschauen', cont),
+      row('foryou', 'Für dich', forYou.map((e) => posterCard(e, () => openEntry(e), 'fy-' + e.id))),
+      row('live', 'Fernsehen', live.map((c) => channelCard(c, () => player.playLive(live, c, 'Fernsehen'))))));
+    this.defaultFid = 'kid-movies';
   }
 
   hero(hero) {

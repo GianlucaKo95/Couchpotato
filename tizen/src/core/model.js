@@ -309,6 +309,51 @@ export class Model {
     const k = `st.bonus.${this.profile.id}.${today()}`;
     local.set(k, local.get(k, 0) + minutes);
   }
+  /** Minutes left today (null = no limit) – for the "noch 5 Minuten" note in the player. */
+  minutesLeft(p = this.profile) {
+    if (!p.kid || !(p.limit > 0)) return null;
+    return p.limit + local.get(`st.bonus.${p.id}.${today()}`, 0) - this.usedMinutes(p);
+  }
+  /** Lock screen: evening (19–6 o'clock or bedtime) gets the "Gute Nacht" version. */
+  lockIsNight(p = this.profile) {
+    const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    return (p.bed >= 0 && now >= p.bed) || d.getHours() >= 19 || d.getHours() < 6;
+  }
+
+  // FSK for kids (same rule as ProfilesController.decide): unknown FSK = blocked, a PIN release always wins
+  isUnlocked(key, p = this.profile) { return (local.get('kids.unlocked.' + p.id, []) || []).indexOf(key) >= 0; }
+  unlockTitle(key, p = this.profile) {
+    const list = local.get('kids.unlocked.' + p.id, []) || [];
+    if (list.indexOf(key) < 0) { list.push(key); local.set('kids.unlocked.' + p.id, list.slice(-500)); }
+  }
+  /** 'allowed' | 'checking' | 'FSK 12' / 'FSK unbekannt' (blocked, with the reason) */
+  gate(key, fsk, detailsLoaded, p = this.profile) {
+    if (!p.kid || this.isUnlocked(key, p)) return 'allowed';
+    if (!detailsLoaded) return 'checking';
+    const age = fsk != null && fsk !== '' ? Number(fsk) : NaN;
+    if (isNaN(age)) return 'FSK unbekannt';
+    return age <= (p.maxFsk == null ? 6 : p.maxFsk) ? 'allowed' : 'FSK ' + age;
+  }
+
+  /**
+   * Series you watched (last 6 months) whose catalogue entry changed after you last watched –
+   * from the daily catalogue sync, no extra request (same as HomeViewModel.newEpisodeSeries).
+   */
+  get newEpisodeSeries() {
+    return this.memoized('newEps', () => {
+      const cutoff = Date.now() - 183 * 864e5;
+      const out = new Map();
+      for (const k of this.data.keys(this.historyFile)) {
+        if (k.indexOf('s:') !== 0) continue;
+        const at = this.data.long(this.historyFile, k);
+        if (at < cutoff) continue;
+        const e = this.entry(SERIES, Number(k.slice(2)));
+        if (e && this.allowed(e) && e.added * 1000 > at + 60000) out.set(e.itemId, e);
+      }
+      return out;
+    });
+  }
+
   /** null = may watch, otherwise the reason why not. */
   lockReason(p = this.profile) {
     if (!p.kid) return null;

@@ -3,6 +3,7 @@ import { h, clear, icon } from './dom.js';
 import { K, keyOf } from './keys.js';
 import * as F from './focus.js';
 import { model, animalIndex, PROFILE_COLORS } from '../core/model.js';
+import { checkLock } from './kid.js';
 
 export const TABS = [
   ['home', 'Start'], ['live', 'Live TV'], ['movies', 'Filme'], ['series', 'Serien'],
@@ -26,8 +27,12 @@ class App {
     clear(this.root).append(this.topbar, this.main, this.toastEl);
     document.addEventListener('keydown', (ev) => this.onKeyDown(ev), true);
     document.addEventListener('keyup', (ev) => this.onKeyUp(ev), true);
+    // kids: daily screen time and bedtime – the lock screen comes up by itself (also without the player)
+    setInterval(() => checkLock(), 60000);
+    setTimeout(() => checkLock(), 1500);
     let pending = null;
     model.on(() => {
+      checkLock();
       // many small changes in a row (a sync, a save) → one refresh
       clearTimeout(pending);
       pending = setTimeout(() => this.refresh(false), 150);
@@ -106,6 +111,7 @@ class App {
 
   renderTopbar(screen) {
     clear(this.topbar);
+    document.body.classList.toggle('kid', !!model.profile.kid);
     if (screen && screen.fullscreen) { this.topbar.style.display = 'none'; this.main.classList.add('full'); return; }
     this.topbar.style.display = '';
     this.main.classList.remove('full');

@@ -48,3 +48,18 @@ export function recommend(entries, allowed, history, watchlist, limit = 30, now 
   }
   return { items: picked, personal: personal > 0 };
 }
+
+/** "Ähnliche Filme/Serien" – same scoring as Recommender.similar on the TVs: shared genres and category. */
+export function similar(entries, of, allowed, limit = 20) {
+  const g = genres(of.genre);
+  const seen = new Set([of.itemId]);
+  const out = [];
+  for (const e of entries) {
+    if (e.kind !== of.kind || seen.has(e.itemId) || !allowed(e)) continue;
+    seen.add(e.itemId);
+    const shared = genres(e.genre).filter((x) => g.indexOf(x) >= 0).length;
+    const score = shared * 2 + (e.categoryKey === of.categoryKey ? 2 : 0) + (e.rating || 0) / 10;
+    if (score >= 2) out.push([e, score]);
+  }
+  return out.sort((a, b) => b[1] - a[1]).slice(0, limit).map((x) => x[0]);
+}

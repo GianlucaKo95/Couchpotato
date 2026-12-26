@@ -81,3 +81,5 @@ model.start().then(() => {
 app.openTab('home');
 // got this far: the running code works (boot.js keeps a downloaded version only after this)
 markHealthy();
+// local browser tests only (never on a TV): reach the model from Playwright
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cp = { model, app };

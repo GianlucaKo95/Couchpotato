@@ -33,9 +33,11 @@ jobs:
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
+          TMDB_TOKEN: ${{ secrets.TMDB_TOKEN }}
           CP_VERSION: 1.0.${{ github.run_number }}
         run: |
           if [ -z "$SUPABASE_URL" ]; then echo "::warning::SUPABASE_URL not set – household sync off in this build"; fi
+          if [ -z "$TMDB_TOKEN" ]; then echo "::warning::TMDB_TOKEN not set – TMDB details off"; fi
           npm run build
 
       - name: Publish self-update

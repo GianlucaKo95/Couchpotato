@@ -53,12 +53,13 @@ export function posterCard(e, onclick, fid) {
   return holdMenu(el, e.name, () => [listAction(e), ['Details', onclick]]);
 }
 
-export function continueCard(p, onclick, fid) {
+export function continueCard(p, onclick, fid, newEps) {
   const frac = p.duration > 0 ? Math.min(Math.max(p.position / p.duration, 0), 1) : 0;
   const remaining = p.duration > 0 ? Math.max(Math.round((p.duration - p.position) / 60), 1) : null;
   return holdMenu(h('button.wide.focusable', { dataset: { fid: fid || 'c-' + p.item.key }, onclick },
     img(p.item.image, 'wide-pic', h('div.wide-ph', null, icon('film'))),
     frac > 0 ? h('div.progress', null, h('div.bar', { style: { width: (frac * 100).toFixed(1) + '%' } })) : null,
+    newEps ? h('div.new-badge', null, 'Neue Folgen') : null,
     h('div.caption', null, p.item.title),
     h('div.sub', null, p.upNext ? 'Nächste Folge' : p.item.subtitle || (remaining ? `noch ${remaining} Min.` : ''))),
   p.item.title, () => [['Aus „Weiterschauen“ entfernen', () => { model.hideContinue(p); app.toast('Aus „Weiterschauen“ entfernt'); }]]);
@@ -86,4 +87,14 @@ export function button(label, onclick, opts = {}) {
 
 export function emptyState(title, text, action) {
   return h('div.empty', null, h('h2', null, title), text ? h('p.muted', null, text) : null, action || null);
+}
+
+/** A series you watched that got new episodes (not in "Weiterschauen" yet) – like the Fire TV. */
+export function newEpisodesCard(e, onclick, onHide) {
+  return holdMenu(h('button.wide.focusable', { dataset: { fid: 'new-' + e.id }, onclick },
+    img(e.image, 'wide-pic', h('div.wide-ph', null, icon('film'))),
+    h('div.new-badge', null, 'Neu'),
+    h('div.caption', null, e.name),
+    h('div.sub', null, 'Neue Folgen verfügbar')),
+  e.name, () => [['Aus „Weiterschauen“ entfernen', onHide], ['Details', onclick]]);
 }
