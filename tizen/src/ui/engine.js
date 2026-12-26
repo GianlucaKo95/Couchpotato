@@ -65,7 +65,7 @@ class Engine {
     obj.style.display = 'block';
     av.open(url);
     this.applyRect();
-    try { av.setDisplayMethod(this.fit || 'PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (e) { /* older TVs */ }
+    try { av.setDisplayMethod(this.method()); } catch (e) { /* older TVs */ }
     const live = this.live, fail = this.fail;
     av.setListener({
       onbufferingstart: () => live() && this.emit('buffering', true),
@@ -88,8 +88,13 @@ class Engine {
           // 2017 TVs (Tizen 3) scale a small window wrongly when the rectangle was set before the
           // stream's size was known (stripes in the preview, fine in full screen): set it again now
           this.applyRect();
-          try { av.setDisplayMethod(this.fit || 'PLAYER_DISPLAY_MODE_LETTER_BOX'); } catch (e) { /* older TVs */ }
-          setTimeout(() => { if (live()) this.applyRect(); }, 600);
+          try { av.setDisplayMethod(this.method()); } catch (e) { /* older TVs */ }
+          // the picture size is known only once it plays: squeezed channels (1280×1080) get 16:9 then
+          setTimeout(() => {
+            if (!live()) return;
+            this.applyRect();
+            if (!this.rect) { try { av.setDisplayMethod(this.method()); } catch (e) { /* older TVs */ } }
+          }, 600);
           this.emit('buffering', false);
           resolve();
         } catch (e) { fail(e && e.message ? e.message : e); reject(e); }
@@ -127,7 +132,7 @@ class Engine {
       if (Array.isArray(info)) for (const t of info) lines.push(t.type + ': ' + String(t.extra_info || '').slice(0, 160));
     }
     lines.push('Vorschau-Weg: ' + (previewWay() + 1) + ' ' + PREVIEW_WAYS[previewWay()].name);
-    lines.push('Zeit: ' + Math.round(this.time) + ' s / ' + Math.round(this.duration) + ' s · Bild: ' + JSON.stringify(this.rect || 'voll'));
+    lines.push('Zeit: ' + Math.round(this.time) + ' s / ' + Math.round(this.duration) + ' s · Bild: ' + JSON.stringify(this.rect || 'voll') + ' · Format: ' + this.method().replace('PLAYER_DISPLAY_MODE_', ''));
     for (const l of this.log || []) lines.push(l);
     return lines;
   }
@@ -212,10 +217,36 @@ class Engine {
     } catch (e) { /* not supported by this stream */ }
   }
 
+  /**
+   * How AVPlay draws the picture. "Ganzes Bild" goes by the stored pixels, so squeezed (anamorphic)
+   * channels – 1280×1080, 1440×1080, 960×1080 HD and 720×576 SD – come out narrow (4:3 with bars).
+   * Those are meant to be 16:9: HD fills the 16:9 screen, SD follows the stream's own aspect flag.
+   */
+  method() {
+    const fit = this.fit || 'PLAYER_DISPLAY_MODE_LETTER_BOX';
+    if (fit !== 'PLAYER_DISPLAY_MODE_LETTER_BOX' || this.rect) return fit;
+    const v = this.videoSize();
+    if (!v) return fit;
+    if (v.h === 1080 && (v.w === 1280 || v.w === 1440 || v.w === 960)) return 'PLAYER_DISPLAY_MODE_FULL_SCREEN';
+    if (v.h === 720 && v.w === 960) return 'PLAYER_DISPLAY_MODE_FULL_SCREEN';
+    if ((v.h === 576 || v.h === 480) && v.w <= 720) return 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO';
+    return fit;
+  }
+
+  videoSize() {
+    if (!hasAvplay()) return null;
+    try {
+      const t = webapis.avplay.getCurrentStreamInfo().find((x) => x.type === 'VIDEO');
+      const i = JSON.parse((t && t.extra_info) || '{}');
+      const w = Number(i.Width), h = Number(i.Height);
+      return w > 0 && h > 0 ? { w, h } : null;
+    } catch (e) { return null; }
+  }
+
   /** Picture format: letterbox (whole picture), zoom (fill the screen), stretch. */
   setFit(mode) {
     this.fit = { fit: 'PLAYER_DISPLAY_MODE_LETTER_BOX', zoom: 'PLAYER_DISPLAY_MODE_FULL_SCREEN', auto: 'PLAYER_DISPLAY_MODE_AUTO_ASPECT_RATIO' }[mode] || 'PLAYER_DISPLAY_MODE_LETTER_BOX';
-    if (hasAvplay()) { try { webapis.avplay.setDisplayMethod(this.fit); } catch (e) { /* ignore */ } }
+    if (hasAvplay() && !this.rect) { try { webapis.avplay.setDisplayMethod(this.method()); } catch (e) { /* ignore */ } }
     else if (this.video) this.video.style.objectFit = mode === 'zoom' ? 'cover' : 'contain';
   }
 

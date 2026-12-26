@@ -282,6 +282,15 @@ class Player {
     ], { cls: 'panel-right' });
   }
 
+  /** Live TV: ▶ opens picture format and audio/subtitles (VOD has them as buttons). */
+  liveOptions() {
+    let d;
+    const go = (fn) => { d.close(); fn(); };
+    d = app.dialog([h('h2', null, 'Einstellungen'),
+      h('button.option.focusable', { onclick: () => go(() => this.fitPanel()) }, h('span.ic-space'), h('span', null, 'Bildformat', h('small', null, ({ fit: 'Ganzes Bild', zoom: 'Bildschirm füllen', auto: 'Automatisch' })[local.get('pref.fit', 'fit')] || 'Ganzes Bild'))),
+      h('button.option.focusable', { onclick: () => go(() => this.tracksPanel()) }, h('span.ic-space'), h('span', null, 'Ton & Untertitel', h('small', null, 'Sprache und Untertitel dieses Senders')))], { cls: 'panel-right' });
+  }
+
   fitPanel() {
     const cur = local.get('pref.fit', 'fit');
     let d;
@@ -289,7 +298,7 @@ class Player {
     const opt = (m, label, sub) => h('button.option.focusable', { class: cur === m ? 'on' : '', onclick: () => pick(m) },
       cur === m ? icon('check') : h('span.ic-space'), h('span', null, label, h('small', null, sub)));
     d = app.dialog([h('h2', null, 'Bildformat'),
-      opt('fit', 'Ganzes Bild', 'mit schwarzen Rändern, nichts abgeschnitten'),
+      opt('fit', 'Ganzes Bild', 'nichts abgeschnitten · gestauchte Sender (z. B. 1280×1080) automatisch in 16:9'),
       opt('zoom', 'Bildschirm füllen', 'ohne Ränder, Bild ggf. gestreckt'),
       opt('auto', 'Automatisch', 'wie vom Sender vorgesehen')], { cls: 'panel-right' });
   }
@@ -347,7 +356,7 @@ class Player {
         now ? h('div.b-now', null, h('span.time', null, `${hhmm(now.start)}–${hhmm(now.stop)}`), now.title) : h('div.b-now.muted', null, 'Keine Programminfos'),
         now ? h('div.b-bar', null, h('div.bar', { style: { width: (progressOf(now) * 100).toFixed(1) + '%' } })) : null,
         next ? h('div.b-next', null, h('span.time', null, 'Danach ' + hhmm(next.start)), next.title) : null),
-      h('div.b-hints', null, h('span', null, 'OK  Senderliste'), h('span', null, '▲ ▼  umschalten'),
+      h('div.b-hints', null, h('span', null, 'OK  Senderliste'), h('span', null, '▲ ▼  umschalten'), h('span', null, '▶  Bildformat & Ton'),
         h('span', null, h('span.red', null, '● '), model.isFavorite(c) ? 'Favorit entfernen' : 'Als Favorit merken')));
   }
 
@@ -429,7 +438,8 @@ class Player {
       case K.UP: case K.CH_UP: this.zap(-1); return;
       case K.DOWN: case K.CH_DOWN: this.zap(1); return;
       case K.ENTER: this.channelList(); return;
-      case K.INFO: case K.LEFT: case K.RIGHT: this.flashBanner(); return;
+      case K.RIGHT: this.liveOptions(); return;
+      case K.INFO: case K.LEFT: this.flashBanner(); return;
       case K.RED: model.toggleFavorite(this.channel); this.renderBanner(); this.flashBanner(); return;
       case K.PLAYPAUSE: engine.toggle(); return;
       default:
