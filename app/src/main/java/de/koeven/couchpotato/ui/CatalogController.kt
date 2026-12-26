@@ -190,6 +190,16 @@ class CatalogController(
         }
     }
 
+    /** AP-1.8 – a channel got its own name: read the catalogue again (names live in the household file). */
+    fun renameChannel(id: Long, name: String?) {
+        de.koeven.couchpotato.data.ChannelNames.set(id, name)
+        ctx.scope.launch {
+            ctx.entries = null
+            loadLocalCatalog()
+            ctx.update { it.copy(favorites = settings.favorites(), recentLive = settings.recentLive()) }
+        }
+    }
+
     private suspend fun loadLocalCatalog() {
         if (ctx.entries == null && searchIndex.exists()) {
             setIndexStatus("Lade Katalog …")

@@ -72,6 +72,7 @@ private sealed interface BrowseContent {
 private sealed interface BrowseMenu {
     data class Category(val category: LiveCategory, val hidden: Boolean) : BrowseMenu
     data class Channel(val channel: LiveChannel) : BrowseMenu
+    data class Rename(val channel: LiveChannel) : BrowseMenu
 }
 
 private val GridGap = DesignTv.gridGap
@@ -565,7 +566,13 @@ fun BrowseScreen(
                 MenuAction(if (m.channel.id in favIds) "Aus Favoriten entfernen" else "Zu Favoriten hinzufügen") {
                     vm.live.toggleFavorite(m.channel)
                 },
+                MenuAction("Umbenennen") { menu = BrowseMenu.Rename(m.channel) },
             ),
+            onDismiss = { menu = null },
+        )
+        is BrowseMenu.Rename -> RenameChannelDialog(
+            channel = m.channel,
+            onSave = { name -> vm.catalog.renameChannel(m.channel.id, name) },
             onDismiss = { menu = null },
         )
         null -> Unit

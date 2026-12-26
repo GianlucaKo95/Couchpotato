@@ -29,7 +29,7 @@ object HomeRows {
 
 class SettingsStore(context: Context) {
     private val p = context.getSharedPreferences("couchpotato", Context.MODE_PRIVATE)
-    private val ctx = context.applicationContext
+    private val ctx = context.applicationContext.also { ChannelNames.init(it) }
 
     /** Key of a per-profile value (favourites, searches …) for the active profile. */
     private fun mine(key: String) = key + Profiles.suffix(ctx)
@@ -63,7 +63,7 @@ class SettingsStore(context: Context) {
     /** Live-TV favourites, in the order they were added. */
     fun favorites(): List<LiveChannel> = runCatching {
         JSONArray(p.getString(mine("liveFavs"), null) ?: "[]").mapObjects {
-            LiveChannel(it.getLong("id"), Names.display(it.str("name") ?: ""), it.str("logo"), it.str("cat"))
+            LiveChannel(it.getLong("id"), ChannelNames.display(it.getLong("id"), Names.display(it.str("name") ?: "")), it.str("logo"), it.str("cat"))
         }.distinctBy { it.id }
     }.getOrDefault(emptyList())
 
@@ -77,7 +77,7 @@ class SettingsStore(context: Context) {
     /** Channels watched last, newest first (per profile) – the home screen shows 3 behind the favourites. */
     fun recentLive(): List<LiveChannel> = runCatching {
         JSONArray(p.getString(mine("liveRecent"), null) ?: "[]").mapObjects {
-            LiveChannel(it.getLong("id"), Names.display(it.str("name") ?: ""), it.str("logo"), it.str("cat"))
+            LiveChannel(it.getLong("id"), ChannelNames.display(it.getLong("id"), Names.display(it.str("name") ?: "")), it.str("logo"), it.str("cat"))
         }
     }.getOrDefault(emptyList())
 

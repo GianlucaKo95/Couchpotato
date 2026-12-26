@@ -50,6 +50,7 @@ data class SearchResults(
  * "Sender verwalten", hiding categories and the search are all computed locally from it.
  */
 class SearchIndex(context: Context) {
+    private val appContext = context.applicationContext
 
     private val file = File(context.filesDir, "catalog_v3.tsv")          // v3: + date column
     private val catFile = File(context.filesDir, "categories_v3.json")
@@ -173,17 +174,22 @@ class SearchIndex(context: Context) {
     suspend fun load(): List<SearchEntry> = withContext(Dispatchers.IO) {
         if (!file.exists()) return@withContext emptyList()
         try {
+        ChannelNames.init(appContext)
         val entries = file.bufferedReader(Charsets.UTF_8).useLines { lines ->
             lines.mapNotNull { line ->
                 val p = line.split('\t')
                 if (p.size < 6) return@mapNotNull null
+                val kind = p[0].firstOrNull() ?: return@mapNotNull null
+                val id = p[1].toLongOrNull() ?: return@mapNotNull null
+                // own channel names (AP-1.8): shown everywhere, both names searchable
+                val own = if (kind == SearchEntry.KIND_LIVE) ChannelNames.custom(id) else null
                 SearchEntry(
-                    kind = p[0].firstOrNull() ?: return@mapNotNull null,
-                    id = p[1].toLongOrNull() ?: return@mapNotNull null,
+                    kind = kind,
+                    id = id,
                     ext = p[2].ifEmpty { "mp4" },
                     image = p[3].ifEmpty { null },
-                    name = Names.display(p[4]),
-                    norm = p[5],
+                    name = own ?: Names.display(p[4]),
+                    norm = if (own != null) p[5] + " " + normalize(own) else p[5],
                     categoryId = p.getOrNull(6)?.ifEmpty { null },
                     added = p.getOrNull(7)?.toLongOrNull() ?: 0L,
                     rating = p.getOrNull(8)?.toFloatOrNull() ?: 0f,

@@ -112,3 +112,49 @@ fun ContextMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit)
         }
     }
 }
+
+/**
+ * AP-1.8 – own name for a channel; empty = the provider's name again. The name is kept in the
+ * household, so every device shows it.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun RenameChannelDialog(channel: de.koeven.couchpotato.data.LiveChannel, onSave: (String?) -> Unit, onDismiss: () -> Unit) {
+    val own = de.koeven.couchpotato.data.ChannelNames.custom(channel.id)
+    var text by remember { mutableStateOf(channel.name) }
+    Dialog(onDismissRequest = onDismiss) {
+        Column(
+            Modifier
+                .width(460.dp)
+                .background(CpColors.Panel, RoundedCornerShape(16.dp))
+                .border(2.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text("Sender umbenennen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = CpColors.Text)
+            TextFieldButton(label = "Name", value = text, onValueChange = { text = it })
+            val actions = buildList {
+                add(MenuAction("Speichern") { onSave(text.trim().ifEmpty { null }) })
+                if (own != null) add(MenuAction("Name des Anbieters wiederherstellen") { onSave(null) })
+                add(MenuAction("Abbrechen") {})
+            }
+            actions.forEach { action ->
+                Button(
+                    shape = ButtonDefaults.shape(RoundedCornerShape(12.dp)),
+                    colors = ButtonDefaults.colors(
+                        containerColor = Color.White.copy(alpha = 0.12f),
+                        contentColor = CpColors.Text,
+                        focusedContainerColor = CpColors.Text,
+                        focusedContentColor = CpColors.Panel,
+                    ),
+                    scale = ButtonDefaults.scale(focusedScale = 1.03f),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                    onClick = { onDismiss(); action.onClick() },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(action.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+    }
+}
