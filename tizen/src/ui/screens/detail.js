@@ -4,7 +4,7 @@ import { app } from '../app.js';
 import { model, movieItem, isFinished } from '../../core/model.js';
 import { episodeItem, seasonsOf } from '../../core/titles.js';
 import { img, button, holdMenu } from '../parts.js';
-import { playMovie, playEpisode } from './actions.js';
+import { playMovie, playEpisode, openTrailer } from './actions.js';
 
 function facts(e, extra) {
   return [e.year, e.genre, e.rating > 0 ? '★ ' + e.rating.toFixed(1) : null, extra].filter(Boolean).join('  ·  ');
@@ -41,6 +41,7 @@ export class MovieScreen {
             button(resumable ? `Fortsetzen (${clock(p.position)})` : 'Abspielen', () => playMovie(e, false), { primary: true, icon: 'play', fid: 'play' }),
             resumable ? button('Von vorne', () => playMovie(e, true), { icon: 'restart', fid: 'restart' }) : null,
             listButton(e),
+            info && info.trailer && !model.profile.kid ? button('Trailer', () => openTrailer(info.trailer, e.name), { icon: 'play', fid: 'trailer' }) : null,
             !info && model.client ? button('Details laden', () => this.loadInfo(), { fid: 'info' }) : null),
           info && info.plot ? h('p.plot', null, info.plot) : null,
           info && info.director ? h('p.credits', null, h('b', null, 'Regie  '), info.director) : null,
@@ -96,7 +97,8 @@ export class SeriesScreen {
               contEp ? button(cont.upNext ? `S${contEp.season} E${contEp.number} abspielen` : `Fortsetzen: S${contEp.season} E${contEp.number}`,
                 () => playEpisode(s, contEp, false, cont.upNext ? 0 : cont.position), { primary: true, icon: 'play', fid: 'play' })
                 : first ? button('Folge 1 abspielen', () => playEpisode(s, first, true), { primary: true, icon: 'play', fid: 'play' }) : null,
-              listButton(e)),
+              listButton(e),
+              s && s.trailer && !model.profile.kid ? button('Trailer', () => openTrailer(s.trailer, e.name), { icon: 'play', fid: 'trailer' }) : null),
             this.error ? h('p.error', null, this.error) : !s ? h('p.muted', null, 'Folgen werden geladen …') : null,
             s && s.plot ? h('p.plot', null, s.plot) : null)),
         s && seasons.length > 1 ? h('div.hscroll.seasons', { dataset: { row: 'seasons', sid: 'seasons' } }, h('div.row-items', null,

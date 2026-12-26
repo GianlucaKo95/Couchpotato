@@ -26,6 +26,7 @@ await build({
     __CP_SELF_UPDATE__: JSON.stringify(process.env.CP_SELF_UPDATE !== '0'),
   },
   legalComments: 'none',
+  loader: { '.html': 'text' },   // the shared trailer page (docs/player) travels inside app.js
 });
 
 // Tizen 3.0 (2017 TVs) runs Chromium 47: no async/await, destructuring, default parameters,
