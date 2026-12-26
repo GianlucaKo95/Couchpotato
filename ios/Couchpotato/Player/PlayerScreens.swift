@@ -418,11 +418,11 @@ struct LivePlayerScreen: View {
             PlayerSurface(engine: e).ignoresSafeArea().allowsHitTesting(false)
             Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                 .onTapGesture { chrome.toggle() }
-            if e.showInfo { StreamInfo(engine: e) }
                 .gesture(DragGesture(minimumDistance: 40).onEnded { d in
                     // swipe left/right: next/previous channel
                     if Prefs.swipeToZap, abs(d.translation.width) > abs(d.translation.height) { session.zap(d.translation.width < 0 ? 1 : -1); chrome.poke() }
                 })
+            if e.showInfo { StreamInfo(engine: e) }
             LiveChrome(session: session, engine: e, chrome: chrome, panel: $panel)
                 .opacity(chrome.shown ? 1 : 0)
                 .allowsHitTesting(chrome.shown)
