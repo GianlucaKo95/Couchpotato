@@ -26,6 +26,8 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
     private val label: TextView
     private val menuHint: TextView
     private val menu: LinearLayout
+    private val info: TextView
+    private var infoOn = false
     private val hideNotice = Runnable { notice.visibility = View.GONE }
 
     val menuVisible: Boolean get() = menu.visibility == View.VISIBLE
@@ -62,6 +64,16 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
         root.addView(label, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END,
         ).apply { setMargins(0, a.dp(28), a.dp(40), 0) })
+        // AP-1.5 – "Stream-Info": what is actually playing (also handy when asking the provider)
+        info = TextView(a).apply {
+            setTextColor(TEXT); textSize = 14f; typeface = android.graphics.Typeface.MONOSPACE
+            setPadding(a.dp(14), a.dp(10), a.dp(14), a.dp(10))
+            background = GradientDrawable().apply { cornerRadius = a.dp(10).toFloat(); setColor(PANEL) }
+            visibility = View.GONE
+        }
+        root.addView(info, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.START,
+        ).apply { setMargins(a.dp(40), 0, 0, a.dp(40)) })
         menu = LinearLayout(a).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(a.dp(22), a.dp(18), a.dp(22), a.dp(18))
@@ -76,6 +88,32 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
             controlsVisible = v == View.VISIBLE
             updateLabel()
         })
+    }
+
+    /** Twice a second while "Stream-Info" is on. */
+    fun updateInfo() {
+        if (!infoOn) return
+        val p = a.player
+        val v = p.videoFormat
+        val au = p.audioFormat
+        val fps = a.frameRate.measuredFps.takeIf { it > 0 } ?: v?.frameRate?.takeIf { it > 0 }
+        val mime = { f: androidx.media3.common.Format? -> f?.sampleMimeType?.substringAfter('/')?.uppercase() ?: "?" }
+        val kbps = { b: Int -> if (b > 0) "${b / 1000} kbit/s" else "–" }
+        val display = (if (android.os.Build.VERSION.SDK_INT >= 30) a.display else null) ?: @Suppress("DEPRECATION") a.windowManager.defaultDisplay
+        val mode = display?.mode
+        info.text = buildString {
+            append("Bild    ").append(v?.let { "${it.width}×${it.height}" } ?: "?")
+            fps?.let { append(" · ").append("%.2f".format(java.util.Locale.GERMANY, it).trimEnd('0').trimEnd(',')).append(" fps") }
+            append(" · ").append(mime(v)).append(" · ").append(kbps(v?.bitrate ?: 0)).append('\n')
+            append("Ton     ").append(mime(au)).append(au?.let { " · ${it.channelCount} Kanäle · ${it.sampleRate / 1000} kHz" } ?: "")
+            au?.language?.let { append(" · ").append(it) }
+            append('\n')
+            append("Puffer  ").append("%.1f".format(java.util.Locale.GERMANY, p.totalBufferedDuration / 1000f)).append(" s")
+            if (!a.isLive) append(" · Tempo ").append(a.speedLabel())
+            append('\n')
+            append("Anzeige ").append(mode?.let { "${it.physicalWidth}×${it.physicalHeight} @ ${"%.2f".format(java.util.Locale.GERMANY, it.refreshRate)} Hz" } ?: "?")
+            append(if (FrameRateMatch.enabled(a)) " · Bildrate anpassen an" else " · Bildrate anpassen aus")
+        }
     }
 
     fun toast(text: String) {
@@ -166,7 +204,16 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
         }
         // "Ton über" (device or Sonos rooms) only where the device can reach Sonos – DeviceFeatures.kt
         if (de.koeven.couchpotato.ui.DeviceFeatures.sonos.available(a)) add("Ton: ${a.soundLabel}", D.ic_pl_sound) { page = 1; fillMenu(); menu.getChildAt(1)?.requestFocus() }
+        if (!a.isLive) add("Tempo: ${a.speedLabel()}", D.ic_pl_forward) { a.cycleSpeed(); refreshMenu() }
         add("Sleep-Timer: ${a.sleep.label() ?: "aus"}", D.ic_pl_sleep) { a.cycleSleep() }
+        add(if (infoOn) "Stream-Info ausblenden" else "Stream-Info zeigen", D.ic_pl_list) {
+            infoOn = !infoOn
+            info.visibility = if (infoOn) View.VISIBLE else View.GONE
+            updateInfo(); refreshMenu()
+        }
+        add("Bildrate anpassen: ${if (FrameRateMatch.enabled(a)) "an" else "aus"}", D.ic_pl_live) {
+            FrameRateMatch.setEnabled(a, !FrameRateMatch.enabled(a)); refreshMenu()
+        }
         add("Schließen", D.ic_pl_close) { hideMenu() }
     }
 

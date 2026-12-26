@@ -127,6 +127,7 @@ class PlayerActivity : Activity() {
         playerView.keepScreenOn = true
         playerView.setShowSubtitleButton(true)
         tracks = TrackMemory(this, player).also { it.apply() }
+        frameRate = FrameRateMatch(this, player)
         player.addListener(listener)
         val root = playerView.parent as FrameLayout
         if (!isLive) {
@@ -168,6 +169,7 @@ class PlayerActivity : Activity() {
     /** Live: the session switched to another channel. */
     internal fun onChannel(index: Int) {
         currentIndex = index
+        if (::frameRate.isInitialized) frameRate.reset()
     }
 
     /**
@@ -312,10 +314,28 @@ class PlayerActivity : Activity() {
 
     private fun onTick() {
         if (!::player.isInitialized) return
+        frameRate.tick()
+        overlays.updateInfo()
         periodicChecks()
         controls?.takeIf { it.visible }?.refresh()
         if (!isLive) upNext.update()
     }
+
+    private var reconnects = 0
+    private val RECONNECT_WAIT_MS = longArrayOf(3_000L, 8_000L, 20_000L)
+    internal lateinit var frameRate: FrameRateMatch
+
+    /** AP-1.2 – films and series: 0.75× … 2×, back to 1× with the next title. */
+    internal fun cycleSpeed() {
+        val steps = floatArrayOf(1f, 1.25f, 1.5f, 2f, 0.75f)
+        val cur = player.playbackParameters.speed
+        val next = steps.getOrNull(steps.indexOfFirst { kotlin.math.abs(it - cur) < 0.01f } + 1) ?: 1f
+        player.setPlaybackSpeed(next)
+        toast("Tempo ${speedLabel(next)}")
+    }
+
+    internal fun speedLabel(v: Float = player.playbackParameters.speed): String =
+        (if (v == v.toInt().toFloat()) v.toInt().toString() else "%.2f".format(java.util.Locale.GERMANY, v).trimEnd('0')) + "×"
 
     private var lastChecks = 0L
     private var warned5 = false
@@ -345,6 +365,8 @@ class PlayerActivity : Activity() {
 
     private val listener = object : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            frameRate.reset()
+            if (player.playbackParameters.speed != 1f) player.setPlaybackSpeed(1f)   // every new title starts at 1×
             if (!isLive && reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && currentIndex in items.indices) {
                 // previous episode played to the end
                 progress.finished(items[currentIndex], items.getOrNull(currentIndex + 1))
@@ -367,6 +389,7 @@ class PlayerActivity : Activity() {
         }
 
         override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) reconnects = 0
             if (playbackState == Player.STATE_ENDED && isLive) {
                 // live stream ended (provider hiccup): start the channel again
                 live.restart()
@@ -381,10 +404,20 @@ class PlayerActivity : Activity() {
 
         override fun onPlayerError(error: PlaybackException) {
             saveCurrent()
-            if (isLive) toast("Wiedergabe fehlgeschlagen (${error.errorCodeName})")
-            else de.koeven.couchpotato.ui.Notice.show("Wiedergabe fehlgeschlagen (${error.errorCodeName})", long = true)
-            // Live: stay, so you can zap to the next channel (and try without the buffer). VOD: back to the launcher.
-            if (!isLive) finish() else live.fallbackToDirect()
+            if (!isLive) {
+                de.koeven.couchpotato.ui.Notice.show("Wiedergabe fehlgeschlagen (${error.errorCodeName})", long = true)
+                finish()
+                return
+            }
+            // Live: first without the buffer, then (AP-1.6) the same channel again with growing pauses –
+            // 3, 8, 20 s; you can zap away at any time.
+            if (live.fallbackToDirect()) return
+            val wait = RECONNECT_WAIT_MS.getOrNull(reconnects)
+            if (wait == null) { toast("Sender antwortet nicht (${error.errorCodeName}) – bitte umschalten"); return }
+            reconnects++
+            toast("Verbindung weg – neuer Versuch in ${wait / 1000} s")
+            val ch = live.index
+            handler.postDelayed({ if (!isFinishing && live.index == ch) live.restart() }, wait)
         }
     }
 
