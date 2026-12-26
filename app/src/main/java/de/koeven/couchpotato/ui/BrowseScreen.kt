@@ -451,6 +451,7 @@ fun BrowseScreen(
                 BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }) {
                     val posterCols = DesignTv.gridColumnsPoster       // big enough to read from the sofa
                     val posterW = cellWidth(maxWidth, posterCols)
+                    val previewW = maxWidth * 0.5f
                     val first = Modifier.focusRequester(firstTitle)
                     androidx.compose.runtime.key(selectedId) {
                     when (val c = content) {
@@ -521,7 +522,7 @@ fun BrowseScreen(
                                         preview = preview,
                                         focused = fc,
                                         nowPlaying = (preview.channel ?: fc)?.let { state.nowPlaying[it.id] ?: previewNow[it.id] },
-                                        modifier = Modifier.width(maxWidth * 0.5f),
+                                        modifier = Modifier.width(previewW),
                                     )
                                 }
                             }
