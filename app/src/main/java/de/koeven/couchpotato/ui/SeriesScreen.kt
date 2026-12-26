@@ -255,7 +255,7 @@ fun SeriesScreen(vm: HomeViewModel, seriesId: Long, name: String) {
                             }
                             MyListAction(vm, de.koeven.couchpotato.data.SearchEntry.KIND_SERIES, seriesId)
                             details?.trailer?.takeIf { gate == ProfilesController.Gate.Allowed }?.let { yt ->
-                                SideAction("Trailer") { openTrailer(context, yt) }
+                                SideAction("Trailer") { openTrailer(context, yt, name) }
                             }
                         }
                         }

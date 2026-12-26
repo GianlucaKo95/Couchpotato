@@ -379,3 +379,8 @@ body.playing .toast { z-index: 60; }
 .cat.nav.focused .nav-sum { color: var(--on-accent); }
 .cat.edit.moving { background: var(--tile); box-shadow: inset 0 0 0 var(--tv-focus-ring) var(--accent); }
 .cat.edit.moving.focused { background: var(--accent); }
+
+/* trailer player (YouTube page in an iframe, full screen) */
+.dialog-backdrop.trailer-backdrop { background: #000; z-index: 40; }
+.dialog.trailer-dialog { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; max-width: none; min-width: 0; padding: 0; border-radius: 0; background: #000; box-shadow: none; }
+.trailer-frame { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; background: #000; }

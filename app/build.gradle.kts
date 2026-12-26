@@ -111,6 +111,9 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
 }
 
+// The trailer player page is shared with the iPhone and Samsung apps (docs/player, also on GitHub Pages)
+android.sourceSets["main"].assets.srcDir("../docs/player")
+
 // Screenshots of the screens on the JVM (no TV needed): ./gradlew -Pscreenshots :app:recordPaparazziDebug
 // Off in CI and normal builds.
 if (providers.gradleProperty("screenshots").isPresent) {
