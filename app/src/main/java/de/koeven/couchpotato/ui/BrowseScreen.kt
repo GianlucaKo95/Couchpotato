@@ -52,6 +52,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import de.koeven.couchpotato.data.LiveCategory
 import de.koeven.couchpotato.data.LiveChannel
+import de.koeven.couchpotato.data.XtreamClient
 import de.koeven.couchpotato.data.PlayItem
 import de.koeven.couchpotato.data.SearchEntry
 import de.koeven.couchpotato.data.SeriesItem
@@ -237,6 +238,36 @@ fun BrowseScreen(
     // two focus zones under the top bar: categories (locked while editing) and titles – FocusZones.kt
     val zones = rememberFocusZones()
     val editPill = remember { FocusRequester() }
+
+    // Live TV: a channel you stay on for a second starts in the preview by itself (not for kids:
+    // their screen time only runs in the full-screen player)
+    val preview = remember { LivePreview(context.applicationContext) }
+    var focusedChannel by remember { mutableStateOf<LiveChannel?>(null) }
+    val previewNow = remember { androidx.compose.runtime.mutableStateMapOf<Long, String>() }
+    var resumed by remember { mutableStateOf(0) }    // back from full screen: the preview starts again
+    if (kind == SearchEntry.KIND_LIVE && !kidMode) {
+        LaunchedEffect(focusedChannel, contentHasFocus, resumed) {
+            val ch = focusedChannel ?: return@LaunchedEffect
+            if (!contentHasFocus || preview.channel?.id == ch.id) return@LaunchedEffect
+            delay(PREVIEW_DELAY_MS)
+            val cfg = vm.catalog.config()
+            if (!cfg.isValid) return@LaunchedEffect
+            preview.play(cfg, ch)
+            // what's on now: one request for the channel you actually watch (started by you → no hourly limit)
+            if (state.nowPlaying[ch.id] == null && ch.id !in previewNow) {
+                runCatching { XtreamClient(cfg).nowPlaying(ch.id) }.getOrNull()?.let { previewNow[ch.id] = it }
+            }
+        }
+        val lifecycle = androidx.compose.ui.platform.LocalLifecycleOwner.current.lifecycle
+        androidx.compose.runtime.DisposableEffect(lifecycle) {
+            val obs = androidx.lifecycle.LifecycleEventObserver { _, e ->
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) preview.stop()
+                if (e == androidx.lifecycle.Lifecycle.Event.ON_RESUME) resumed++
+            }
+            lifecycle.addObserver(obs)
+            onDispose { lifecycle.removeObserver(obs); preview.stop() }
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         TopBar(
             activeFocus = zones.bar,
@@ -419,9 +450,7 @@ fun BrowseScreen(
 
                 BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }) {
                     val posterCols = DesignTv.gridColumnsPoster       // big enough to read from the sofa
-                    val liveCols = DesignTv.gridColumnsLive
                     val posterW = cellWidth(maxWidth, posterCols)
-                    val liveW = cellWidth(maxWidth, liveCols)
                     val first = Modifier.focusRequester(firstTitle)
                     androidx.compose.runtime.key(selectedId) {
                     when (val c = content) {
@@ -463,16 +492,36 @@ fun BrowseScreen(
                         is BrowseContent.Live -> if (c.items.isEmpty()) {
                             Text("Keine Sender in dieser Kategorie.", color = CpColors.TextMuted)
                         } else {
-                            TitleGrid(liveCols) {
-                                itemsIndexed(c.items, key = { _, ch -> ch.id }) { i, ch ->
-                                    ChannelCard(
-                                        name = (if (ch.id in favIds) "★ " else "") + ch.name,
-                                        logo = ch.logo,
-                                        nowPlaying = state.nowPlaying[ch.id],
-                                        width = liveW,
-                                        modifier = (if (i == 0) first else Modifier).leftToSide(zones, i % liveCols == 0).tileFocus("l:${ch.id}"),
-                                        onClick = { vm.live.play(context, c.items, i) },
-                                        onLongClick = { menu = BrowseMenu.Channel(ch) },
+                            // list left, running preview right (like on Samsung)
+                            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                                androidx.compose.foundation.lazy.LazyColumn(
+                                    Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                                    contentPadding = PaddingValues(top = 26.dp, bottom = 48.dp, start = 6.dp, end = 6.dp),
+                                ) {
+                                    itemsIndexed(c.items, key = { _, ch -> ch.id }) { i, ch ->
+                                        ChannelRow(
+                                            channel = ch,
+                                            favorite = ch.id in favIds,
+                                            nowPlaying = state.nowPlaying[ch.id] ?: previewNow[ch.id],
+                                            previewing = preview.channel?.id == ch.id,
+                                            modifier = (if (i == 0) first else Modifier).leftToSide(zones, true).tileFocus("l:${ch.id}")
+                                                .onFocusChanged { if (it.isFocused) focusedChannel = ch },
+                                            onClick = {
+                                                preview.stop()      // one stream: the preview lets go first
+                                                vm.live.play(context, c.items, i)
+                                            },
+                                            onLongClick = { menu = BrowseMenu.Channel(ch) },
+                                        )
+                                    }
+                                }
+                                if (!kidMode) {
+                                    val fc = focusedChannel
+                                    LivePreviewPanel(
+                                        preview = preview,
+                                        focused = fc,
+                                        nowPlaying = (preview.channel ?: fc)?.let { state.nowPlaying[it.id] ?: previewNow[it.id] },
+                                        modifier = Modifier.width(maxWidth * 0.5f),
                                     )
                                 }
                             }
@@ -521,6 +570,8 @@ fun BrowseScreen(
         null -> Unit
     }
 }
+
+private const val PREVIEW_DELAY_MS = 1000L
 
 private fun cellWidth(total: Dp, columns: Int): Dp =
     (total - GridGap * (columns - 1) - 36.dp) / columns
