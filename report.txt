@@ -1,0 +1,24 @@
+API PATCH /v1/appInfoLocalizations/99663370-ce49-4a81-bb99-ec250e80c38a -> 409: {
+  "errors" : [ {
+    "id" : "53997e7e-7c96-4892-ba17-4c0f2c26ea5c",
+    "status" : "409",
+    "code" : "ENTITY_ERROR.ATTRIBUTE.INVALID.DUPLICATE.DIFFERENT_ACCOUNT",
+    "title" : "The provided entity includes an attribute with a value that has already been used on a different account.",
+    "detail" : "The app name you entered is already being used. If you have trademark rights to this name and would like it released for your use, submit a claim.",
+    "source" : {
+      "pointer" : "/data/attributes/name"
+    }
+  } ]
+}
+App 6836831431, Primärsprache de-DE
+App-Informationen 1a21d483-7bd0-4fb6-b994-6b7b84525e21 (PREPARE_FOR_SUBMISSION)
+  de-DE: App-Informationen aktualisieren (Couchpotato)
+  en-US: App-Informationen aktualisieren (Couchpotato)
+    Name „Couchpotato“ nicht möglich – nächster Vorschlag
+  en-US: App-Informationen aktualisieren (Couchpotato IPTV)
+  en-GB: App-Informationen aktualisieren (Couchpotato)
+Version 1.0 (PREPARE_FOR_SUBMISSION)
+  de-DE: Texte der Version aktualisieren
+  en-US: Texte der Version aktualisieren
+  en-GB: Texte der Version aktualisieren
+Fertig.
