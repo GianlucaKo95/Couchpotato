@@ -1,8 +1,8 @@
 {
- "version": "1.0.34",
- "build": 34,
+ "version": "1.0.35",
+ "build": 35,
  "js": "app.js",
  "css": "style.css",
- "jsSha256": "8c75dba2e7dafeb12d5aee98ab86ad3f971880139bcec2fe10399c3c0e2a4f0c",
- "cssSha256": "f4fda741a1ca2467a6b732accfa65adf4fb860c547ba64db16a29626e8fc53dc"
+ "jsSha256": "fb3907620672cabe8eb47b877212437fe9e0fdf3d188cfef3ab78d689e2b7483",
+ "cssSha256": "fe9ffcefb04c723461e5857131ad124e6db3a7c90c5759433742dfd62bd9609d"
 }
