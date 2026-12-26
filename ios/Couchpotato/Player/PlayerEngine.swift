@@ -61,6 +61,11 @@ final class PlayerEngine: NSObject, ObservableObject {
         didSet { UserDefaults.standard.set(subtitleSize.rawValue, forKey: "cp.subs"); player.currentSubTitleFontScale = subtitleSize.scale }
     }
 
+    /// AP-1.2 – films and series: 0.75× … 2× (every new title starts at 1×).
+    @Published var rate: Float = 1 { didSet { player.rate = rate } }
+    /// AP-1.5 – "Stream-Info" shown over the picture.
+    @Published var showInfo = false
+
     var onEnd: (() -> Void)?
     private var timer: Timer?
     private var started = false
@@ -82,6 +87,7 @@ final class PlayerEngine: NSObject, ObservableObject {
         failed = false
         buffering = true
         startAt = start
+        if rate != 1 { rate = 1 }
         time = 0
         length = 0
         player.media = media
@@ -121,6 +127,9 @@ final class PlayerEngine: NSObject, ObservableObject {
                 started = true
                 if startAt > 5 { seek(to: startAt - 3) }
                 applyFit()
+                applyTrackPrefs()
+                // some streams announce their tracks a moment later
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.applyTrackPrefs() }
             }
         case .error:
             failed = true
@@ -156,13 +165,56 @@ final class PlayerEngine: NSObject, ObservableObject {
     var subtitlesOff: Bool { !player.textTracks.contains { $0.isSelected } }
 
     func selectAudio(_ id: String) {
-        player.audioTracks.first { $0.trackId == id }?.isSelectedExclusively = true
+        guard let t = player.audioTracks.first(where: { $0.trackId == id }) else { return }
+        t.isSelectedExclusively = true
+        if let lang = t.language, !lang.isEmpty { UserDefaults.standard.set(lang.lowercased(), forKey: Self.prefKey("audio")) }
         objectWillChange.send()
     }
 
     func selectText(_ id: String?) {
-        if let id { player.textTracks.first { $0.trackId == id }?.isSelectedExclusively = true } else { player.deselectAllTextTracks() }
+        if let id, let t = player.textTracks.first(where: { $0.trackId == id }) {
+            t.isSelectedExclusively = true
+            UserDefaults.standard.set((t.language ?? "").lowercased(), forKey: Self.prefKey("text"))
+        } else {
+            player.deselectAllTextTracks()
+            UserDefaults.standard.set("off", forKey: Self.prefKey("text"))
+        }
         objectWillChange.send()
+    }
+
+    /// AP-1.3 – the language picked last time (per profile) is taken again when the stream has it.
+    private static func prefKey(_ kind: String) -> String {
+        "cp.\(kind)Lang." + (UserDefaults.standard.string(forKey: "cp.profile") ?? "main")
+    }
+
+    private func applyTrackPrefs() {
+        let d = UserDefaults.standard
+        if let lang = d.string(forKey: Self.prefKey("audio")),
+           let t = player.audioTracks.first(where: { ($0.language ?? "").lowercased() == lang }), !t.isSelected {
+            t.isSelectedExclusively = true
+        }
+        if let lang = d.string(forKey: Self.prefKey("text")) {
+            if lang == "off" { if !subtitlesOff { player.deselectAllTextTracks() } }
+            else if !lang.isEmpty, let t = player.textTracks.first(where: { ($0.language ?? "").lowercased() == lang }), !t.isSelected {
+                t.isSelectedExclusively = true
+            }
+        }
+        objectWillChange.send()
+    }
+
+    /// AP-1.5 – what is actually playing.
+    var infoLines: [String] {
+        let size = player.videoSize
+        let audio = player.audioTracks.first { $0.isSelected }
+        var lines = ["Bild    " + (size.width > 0 ? "\(Int(size.width))×\(Int(size.height))" : "?")]
+        lines.append("Ton     " + (audio.map { $0.trackName.isEmpty ? "Spur" : $0.trackName } ?? "?") + (audio?.language.map { " · \($0)" } ?? ""))
+        lines.append("Puffer  \(Prefs.liveBuffer) ms" + (rate != 1 ? " · Tempo \(Self.rateLabel(rate))" : ""))
+        lines.append("Status  " + (buffering ? "lädt" : playing ? "läuft" : "pausiert"))
+        return lines
+    }
+
+    static func rateLabel(_ r: Float) -> String {
+        r == r.rounded() ? "\(Int(r))×" : String(format: "%.2f×", r).replacingOccurrences(of: "0×", with: "×").replacingOccurrences(of: ".", with: ",")
     }
 
     private static func trackName(_ raw: String, _ fallback: String, _ i: Int) -> String {

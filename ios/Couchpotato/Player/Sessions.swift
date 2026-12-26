@@ -41,7 +41,7 @@ final class LiveSession: ObservableObject {
 
     func tune(_ i: Int) {
         guard let model, channels.indices.contains(i) else { return }
-        if i != index { previous = current }
+        if i != index { previous = current; reconnects = 0; retryAt = nil }
         index = i
         let c = channels[i]
         buffer?.stop()
@@ -98,7 +98,26 @@ final class LiveSession: ObservableObject {
         behind = 0
     }
 
+    private var reconnects = 0
+    private var retryAt: Date?
+
+    /// AP-1.6 – the stream broke off: the same channel again after 3, 8, 20 s (zapping stays possible).
+    private func watchConnection() {
+        if engine.playing { reconnects = 0; retryAt = nil; return }
+        guard engine.failed else { return }
+        if let at = retryAt {
+            if Date() >= at { retryAt = nil; tune(index) }
+            return
+        }
+        let waits: [TimeInterval] = [3, 8, 20]
+        guard reconnects < waits.count else { return }
+        retryAt = Date().addingTimeInterval(waits[reconnects])
+        model?.notice = "Verbindung weg – neuer Versuch in \(Int(waits[reconnects])) s"
+        reconnects += 1
+    }
+
     private func tick() {
+        watchConnection()
         span = buffer?.span ?? 0
         if buffer != nil {
             behind = max(0, Date().timeIntervalSince1970 - startWall - engine.time)
@@ -135,6 +154,13 @@ final class VodSession: ObservableObject {
     let engine = PlayerEngine()
     @Published private(set) var item: PlayItem
     @Published private(set) var queue: [PlayItem]
+    /// AP-1.7 – like the TVs: 25 s before the end the next episode with a 10 s countdown;
+    /// after 3 episodes in a row without touching the screen "Schaust du noch?" instead.
+    @Published private(set) var upNextIn: Int?
+    @Published private(set) var stillWatching = false
+    private var upNextFor: String?
+    private var autoInARow = 0
+    private var ticker: Timer?
     private weak var model: AppModel?
     private var saver: Timer?
 
@@ -148,7 +174,32 @@ final class VodSession: ObservableObject {
         saver = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in
             Task { @MainActor in self?.save() }
         }
+        ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.upNextTick() }
+        }
     }
+
+    private func upNextTick() {
+        guard queue.first != nil, engine.length > 60, engine.playing else { return }
+        let left = engine.length - engine.time
+        if left > 25 { if upNextIn != nil { upNextIn = nil }; return }
+        if upNextIn == nil {
+            guard upNextFor != item.key else { return }   // dismissed for this episode
+            upNextFor = item.key
+            stillWatching = autoInARow >= 3
+            upNextIn = 10
+            return
+        }
+        guard !stillWatching, let s = upNextIn else { return }
+        if s <= 1 { autoInARow += 1; upNextIn = nil; playNext() } else { upNextIn = s - 1 }
+    }
+
+    /// Somebody touched the screen: no "Schaust du noch?" for a while.
+    func userActive() { autoInARow = 0 }
+
+    func playNextNow() { autoInARow = 0; upNextIn = nil; playNext() }
+
+    func dismissUpNext() { autoInARow = 0; upNextIn = nil }
 
     var next: PlayItem? { queue.first }
 
@@ -159,6 +210,7 @@ final class VodSession: ObservableObject {
 
     func playNext() {
         guard let model, let n = queue.first, let url = model.streamURL(n) else { return }
+        upNextIn = nil
         save()
         item = n
         queue.removeFirst()
@@ -168,13 +220,15 @@ final class VodSession: ObservableObject {
 
     private func finished() {
         if engine.length > 0 { model?.saveProgress(item, position: engine.length, duration: engine.length, next: queue.first) }
-        if queue.isEmpty { model?.closeVod() } else { playNext() }
+        if queue.isEmpty || (stillWatching && upNextIn != nil) { model?.closeVod() } else { playNext() }
     }
 
     func stop() {
         save()
         saver?.invalidate()
         saver = nil
+        ticker?.invalidate()
+        ticker = nil
         engine.stop()
     }
 }

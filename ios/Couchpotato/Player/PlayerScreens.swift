@@ -5,6 +5,62 @@ import SwiftUI
 // MARK: building blocks
 
 /// Round transport button like on the TV: ±10 s and play/pause in rings.
+/// AP-1.7 – "Nächste Folge in 10 s" / "Schaust du noch?" in the corner.
+struct UpNextCard: View {
+    @ObservedObject var session: VodSession
+    let next: PlayItem
+    let seconds: Int
+
+    var body: some View {
+        VStack {
+            Spacer()
+            HStack {
+                Spacer()
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(session.stillWatching ? "Schaust du noch?" : "Nächste Folge").font(.subheadline).foregroundStyle(Theme.muted)
+                    Text(next.subtitle ?? next.title).font(Theme.heading(19)).lineLimit(2)
+                    HStack(spacing: 10) {
+                        Button { session.playNextNow() } label: {
+                            Text(session.stillWatching ? "Weiterschauen" : "Jetzt abspielen · \(seconds) s")
+                        }
+                        .buttonStyle(AccentButton())
+                        Button(session.stillWatching ? "Aufhören" : "Abspann") { session.dismissUpNext() }
+                            .buttonStyle(.glass)
+                    }
+                }
+                .foregroundStyle(Theme.text)
+                .padding(18)
+                .frame(maxWidth: 380, alignment: .leading)
+                .background(Theme.panel.opacity(0.94), in: RoundedRectangle(cornerRadius: 20))
+            }
+        }
+        .padding(24)
+    }
+}
+
+/// AP-1.5 – what is actually playing (small, top left).
+struct StreamInfo: View {
+    @ObservedObject var engine: PlayerEngine
+
+    var body: some View {
+        VStack {
+            HStack {
+                VStack(alignment: .leading, spacing: 3) {
+                    ForEach(engine.infoLines, id: \.self) { Text($0) }
+                }
+                .font(.system(size: 13, design: .monospaced))
+                .foregroundStyle(.white)
+                .padding(10)
+                .background(.black.opacity(0.6), in: RoundedRectangle(cornerRadius: 10))
+                Spacer()
+            }
+            Spacer()
+        }
+        .padding(.top, 70).padding(.leading, 20)
+        .allowsHitTesting(false)
+    }
+}
+
 struct RingButton: View {
     let icon: String
     var size: CGFloat = 64
@@ -217,7 +273,8 @@ struct VodPlayerScreen: View {
             PlayerSurface(engine: e).ignoresSafeArea().allowsHitTesting(false)
             // VLC's own video view swallows touches – a clear layer above it takes the taps
             Color.clear.contentShape(Rectangle()).ignoresSafeArea()
-                .onTapGesture { chrome.toggle() }
+                .onTapGesture { session.userActive(); chrome.toggle() }
+            if e.showInfo { StreamInfo(engine: e) }
             VodChrome(session: session, engine: e, chrome: chrome, scrub: $scrub, panel: $panel)
                 .opacity(chrome.shown ? 1 : 0)
                 .allowsHitTesting(chrome.shown)
@@ -225,6 +282,7 @@ struct VodPlayerScreen: View {
             if e.failed { failure }
             if panel == .tracks { TracksPanel(engine: e) { withAnimation { panel = nil }; chrome.hold = false; chrome.poke() } }
             if panel == .fit { FitPanel(engine: e) { withAnimation { panel = nil }; chrome.hold = false; chrome.poke() } }
+            if let s = session.upNextIn, let n = session.next { UpNextCard(session: session, next: n, seconds: s) }
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -311,6 +369,17 @@ private struct VodChrome: View {
                 }
                 Button { open(.fit) } label: { Label("Bildformat", systemImage: "aspectratio") }
                     .buttonStyle(.glass)
+                Menu {
+                    Picker("Tempo", selection: $engine.rate) {
+                        ForEach([Float(0.75), 1, 1.25, 1.5, 2], id: \.self) { r in Text(PlayerEngine.rateLabel(r)).tag(r) }
+                    }
+                    Button { engine.showInfo.toggle() } label: {
+                        Label(engine.showInfo ? "Stream-Info ausblenden" : "Stream-Info zeigen", systemImage: "info.circle")
+                    }
+                } label: {
+                    Label(engine.rate == 1 ? "Tempo" : PlayerEngine.rateLabel(engine.rate), systemImage: "speedometer")
+                }
+                .buttonStyle(.glass)
                 if engine.pipPossible {
                     Button { engine.togglePictureInPicture() } label: { Image(systemName: "pip.enter").font(.system(size: 17, weight: .medium)) }
                         .buttonStyle(GlassCircle(size: 44))
@@ -349,6 +418,7 @@ struct LivePlayerScreen: View {
             PlayerSurface(engine: e).ignoresSafeArea().allowsHitTesting(false)
             Color.clear.contentShape(Rectangle()).ignoresSafeArea()
                 .onTapGesture { chrome.toggle() }
+            if e.showInfo { StreamInfo(engine: e) }
                 .gesture(DragGesture(minimumDistance: 40).onEnded { d in
                     // swipe left/right: next/previous channel
                     if Prefs.swipeToZap, abs(d.translation.width) > abs(d.translation.height) { session.zap(d.translation.width < 0 ? 1 : -1); chrome.poke() }
@@ -460,6 +530,7 @@ private struct LiveChrome: View {
                     Button { open(.tracks) } label: { Label("Audio & Untertitel", systemImage: "captions.bubble") }
                     .buttonStyle(.glass)
                     Button { open(.fit) } label: { Label("Bildformat", systemImage: "aspectratio") }
+                    Button { session.engine.showInfo.toggle() } label: { Label(session.engine.showInfo ? "Stream-Info ausblenden" : "Stream-Info zeigen", systemImage: "info.circle") }
                     .buttonStyle(.glass)
                     if session.previous != nil {
                         Button { session.backToPrevious() } label: { Label("Letzter Sender", systemImage: "arrow.uturn.backward") }
