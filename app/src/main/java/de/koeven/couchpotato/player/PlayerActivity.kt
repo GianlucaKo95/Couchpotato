@@ -321,6 +321,24 @@ class PlayerActivity : Activity() {
         if (!isLive) upNext.update()
     }
 
+    private var digits = ""
+    private val digitsDone = Runnable {
+        val n = digits.toIntOrNull() ?: 0
+        digits = ""
+        when {
+            n == 0 -> live.backToPrevious()
+            n <= items.size -> live.switchTo(n - 1)
+            else -> toast("Es gibt nur ${items.size} Sender in dieser Liste")
+        }
+    }
+
+    private fun digit(d: Int) {
+        digits = (digits + d).takeLast(4)
+        toast(digits)
+        handler.removeCallbacks(digitsDone)
+        handler.postDelayed(digitsDone, 1_500L)
+    }
+
     private var reconnects = 0
     private val RECONNECT_WAIT_MS = longArrayOf(3_000L, 8_000L, 20_000L)
     internal lateinit var frameRate: FrameRateMatch
@@ -476,6 +494,7 @@ class PlayerActivity : Activity() {
     }
 
     override fun onDestroy() {
+        handler.removeCallbacks(digitsDone)
         handler.removeCallbacks(saveTask)
         handler.removeCallbacks(tick)
         if (::overlays.isInitialized) overlays.release()
@@ -486,6 +505,15 @@ class PlayerActivity : Activity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        // AP-1.4 – live: digits pick the n-th channel of the list (as numbered in the channel list), 0 = previous one
+        if (isLive && event.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 && !overlays.menuVisible) {
+            if (event.action == KeyEvent.ACTION_DOWN) digit(event.keyCode - KeyEvent.KEYCODE_0)
+            return true
+        }
+        if (isLive && event.keyCode == KeyEvent.KEYCODE_LAST_CHANNEL) {
+            if (event.action == KeyEvent.ACTION_DOWN) live.backToPrevious()
+            return true
+        }
         if (!::player.isInitialized) return super.dispatchKeyEvent(event)
         if (event.action == KeyEvent.ACTION_DOWN) upNext.autoInARow = 0   // someone is on the couch
         // sound on Sonos: the volume keys (if the remote sends them to the stick) change the Sonos volume

@@ -81,7 +81,7 @@ internal class ChannelPanel(private val a: PlayerActivity, private val root: Fra
         title.text = categories.firstOrNull { it.id == category }?.name ?: "Sender"
         catList.adapter?.notifyDataSetChanged()
         val playing = a.items.getOrNull(a.live.index)?.streamId
-        chList.adapter = Rows({ channels.size }, { i -> channels[i].name }, { i -> channels[i].id == playing }) { i ->
+        chList.adapter = Rows({ channels.size }, { i -> "${i + 1}   ${channels[i].name}" }, { i -> channels[i].id == playing }) { i ->
             a.live.play(channels.map { PlayItem.live(it) }, i)
             hide()
         }
