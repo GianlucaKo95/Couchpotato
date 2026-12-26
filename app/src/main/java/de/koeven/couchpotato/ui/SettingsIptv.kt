@@ -258,4 +258,26 @@ internal fun CatalogSection(vm: HomeViewModel, state: HomeState, setStatus: (Str
     )
     Hint(state.imageInfo)
     if (state.indexStatus.isNotBlank()) Hint(state.indexStatus)
+    // one-off measurement for the roadmap (programme guide, catch-up)
+    var probe by remember { mutableStateOf<List<String>?>(null) }
+    var probing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    SettingRow(
+        title = "Programmdaten prüfen",
+        description = "Lädt einmal das komplette Programm des Anbieters und zählt Sender, Sendungen und Archiv · 2 Anfragen",
+        value = if (probing) "läuft …" else "Prüfen",
+    ) {
+        if (probing) return@SettingRow
+        probing = true
+        probe = listOf("Lädt das Programm … das kann eine Weile dauern.")
+        scope.launch {
+            probe = try {
+                XtreamClient(vm.catalog.config()).probeEpg().lines()
+            } catch (e: Exception) {
+                listOf("Fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+            }
+            probing = false
+        }
+    }
+    probe?.forEach { Hint(it) }
 }

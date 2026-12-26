@@ -120,6 +120,73 @@ class XtreamClient(private val cfg: XtreamConfig, private val background: Boolea
         result()
     }
 
+    /**
+     * One-off measurement for the roadmap (Settings → "Programmdaten prüfen"): how big the
+     * provider's full programme guide (xmltv.php) is, what it covers, and how many channels have
+     * an archive (catch-up). Two requests, started by hand – no hourly limit, gap as always.
+     */
+    suspend fun probeEpg(): EpgProbe = withContext(Dispatchers.IO) {
+        var channels = 0; var archive = 0; var maxDays = 0; val epgIds = HashSet<String>()
+        streamArray("get_live_streams", onObject = { r ->
+            var arch = false; var days = 0; var epg: String? = null
+            r.beginObject()
+            while (r.hasNext()) {
+                when (r.nextName()) {
+                    "tv_archive" -> arch = r.nextLenient() == "1"
+                    "tv_archive_duration" -> days = r.nextLenient()?.toIntOrNull() ?: 0
+                    "epg_channel_id" -> epg = r.nextLenient()?.trim()?.takeIf { it.isNotEmpty() }
+                    else -> r.skipValue()
+                }
+            }
+            r.endObject()
+            channels++
+            if (arch) { archive++; maxDays = maxOf(maxDays, days) }
+            epg?.let { epgIds += it }
+        }, result = { Unit })
+        val started = System.currentTimeMillis()
+        gated {
+            val c = open("$base/xmltv.php?username=${Uri.encode(cfg.user)}&password=${Uri.encode(cfg.pass)}")
+            try {
+                val counted = CountingStream(c.inputStream.buffered())
+                val peek = java.io.BufferedInputStream(counted)
+                peek.mark(2)
+                val gz = peek.read() == 0x1f && peek.read() == 0x8b
+                peek.reset()
+                val raw = CountingStream(if (gz) java.util.zip.GZIPInputStream(peek) else peek)
+                val x = android.util.Xml.newPullParser()
+                x.setInput(raw, null)
+                var guideChannels = 0; var programmes = 0
+                var first = Long.MAX_VALUE; var last = 0L
+                val withProgramme = HashSet<String>()
+                val fmt = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US)
+                fun time(v: String?): Long? = v?.let { runCatching { fmt.parse(if (it.length > 14 && it[14] != ' ') it.substring(0, 14) + " " + it.substring(14).trim() else it)?.time }.getOrNull() }
+                var ev = x.eventType
+                while (ev != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) {
+                    if (ev == org.xmlpull.v1.XmlPullParser.START_TAG) when (x.name) {
+                        "channel" -> guideChannels++
+                        "programme" -> {
+                            programmes++
+                            x.getAttributeValue(null, "channel")?.let { withProgramme += it }
+                            time(x.getAttributeValue(null, "start"))?.let { if (it < first) first = it }
+                            time(x.getAttributeValue(null, "stop"))?.let { if (it > last) last = it }
+                        }
+                    }
+                    ev = x.next()
+                }
+                EpgProbe(
+                    liveChannels = channels, archiveChannels = archive, archiveMaxDays = maxDays,
+                    liveWithEpgId = epgIds.size, guideChannels = guideChannels, programmes = programmes,
+                    matched = epgIds.count { it in withProgramme },
+                    bytesTransferred = counted.count, bytesXml = raw.count, gzip = gz,
+                    from = first.takeIf { it != Long.MAX_VALUE }, to = last.takeIf { it > 0 },
+                    seconds = (System.currentTimeMillis() - started) / 1000.0,
+                )
+            } finally {
+                c.disconnect()
+            }
+        }
+    }
+
     /** Checks the login and returns a short status line for the settings screen. */
     suspend fun checkAuth(): String = withContext(Dispatchers.IO) {
         val root = try {
@@ -443,6 +510,35 @@ class XtreamClient(private val cfg: XtreamConfig, private val background: Boolea
 }
 
 /** Reads strings, numbers, booleans as String; skips objects/arrays; null stays null. */
+/** Result of [XtreamClient.probeEpg]. */
+data class EpgProbe(
+    val liveChannels: Int, val archiveChannels: Int, val archiveMaxDays: Int, val liveWithEpgId: Int,
+    val guideChannels: Int, val programmes: Int, val matched: Int,
+    val bytesTransferred: Long, val bytesXml: Long, val gzip: Boolean,
+    val from: Long?, val to: Long?, val seconds: Double,
+) {
+    fun lines(): List<String> {
+        val mb = { b: Long -> String.format(Locale.GERMANY, "%.1f MB", b / 1_048_576.0) }
+        val day = SimpleDateFormat("EE dd.MM. HH:mm", Locale.GERMANY)
+        val now = System.currentTimeMillis()
+        return listOf(
+            "Größe: ${mb(bytesTransferred)} übertragen" + (if (gzip) " (gepackt, entpackt ${mb(bytesXml)})" else "") + String.format(Locale.GERMANY, " · %.0f s", seconds),
+            "Live-Sender: $liveChannels · davon mit Programm-Kennung: $liveWithEpgId · im Programm gefunden: $matched",
+            "Programm: $guideChannels Sender, $programmes Sendungen",
+            "Zeitraum: " + (if (from != null && to != null) "${day.format(Date(from))} bis ${day.format(Date(to))}" +
+                String.format(Locale.GERMANY, " (%.1f Tage zurück, %.1f Tage voraus)", (now - from) / 864e5, (to - now) / 864e5) else "unbekannt"),
+            "Archiv (Catch-up): $archiveChannels Sender" + (if (archiveChannels > 0) " · bis $archiveMaxDays Tage zurück" else ""),
+        )
+    }
+}
+
+/** Counts the bytes read through it. */
+private class CountingStream(private val inner: java.io.InputStream) : java.io.FilterInputStream(inner) {
+    var count = 0L; private set
+    override fun read(): Int = super.read().also { if (it >= 0) count++ }
+    override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count += it }
+}
+
 private fun JsonReader.nextLenient(): String? = when (peek()) {
     JsonToken.NULL -> { nextNull(); null }
     JsonToken.STRING, JsonToken.NUMBER -> nextString()
