@@ -7,6 +7,7 @@ import { model } from './core/model.js';
 import { CONFIG } from './core/config.js';
 import { MOVIE, SERIES } from './core/catalog.js';
 import { player } from './ui/player.js';
+import { engine } from './ui/engine.js';
 import { HomeScreen } from './ui/screens/home.js';
 import { BrowseScreen } from './ui/screens/browse.js';
 import { LiveScreen } from './ui/screens/live.js';
@@ -15,7 +16,7 @@ import { SettingsScreen } from './ui/screens/settings.js';
 import { ProfilesScreen } from './ui/screens/profiles.js';
 
 registerKeys();
-if (CONFIG.version === 'dev' || location.protocol.startsWith('http')) window.__cp = { model, app, player }; // tests in a browser
+if (CONFIG.version === 'dev' || location.protocol.startsWith('http')) window.__cp = { model, app, player, engine }; // tests in a browser
 app.player = player;
 app.init({
   home: () => new HomeScreen(),
@@ -82,4 +83,4 @@ app.openTab('home');
 // got this far: the running code works (boot.js keeps a downloaded version only after this)
 markHealthy();
 // local browser tests only (never on a TV): reach the model from Playwright
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cp = { model, app };
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cp = { model, app, player, engine };

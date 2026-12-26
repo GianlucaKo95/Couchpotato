@@ -195,7 +195,7 @@ class Engine {
         let info = {};
         try { info = JSON.parse(t.extra_info || '{}'); } catch (e) { /* plain text */ }
         const lang = info.language || info.track_lang || '';
-        return { index: t.index, kind: t.type, label: languageName(lang) || (t.type === 'AUDIO' ? 'Tonspur ' : 'Untertitel ') + (t.index + 1) };
+        return { index: t.index, kind: t.type, lang: String(lang).toLowerCase(), label: languageName(lang) || (t.type === 'AUDIO' ? 'Tonspur ' : 'Untertitel ') + (t.index + 1) };
       });
     } catch (e) { return []; }
   }

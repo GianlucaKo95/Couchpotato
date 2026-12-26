@@ -63,7 +63,7 @@ class Player {
     this.el = h('div.player-ui');
     document.body.appendChild(this.el);
     F.setLayer(this.el);
-    engine.on('time', (t) => { this.time = t; this.tick(); });
+    engine.on('time', (t) => { this.time = t; if (t > 0) this.reconnects = 0; this.tick(); });
     engine.on('buffering', (b) => this.el && this.el.classList.toggle('buffering', b));
     engine.on('ended', () => this.ended());
     engine.on('error', (e) => this.failed(e));
@@ -77,9 +77,22 @@ class Player {
     this.el.classList.add('buffering');
     try {
       await engine.open(url, { start });
+      this.applyTrackPrefs();
     } catch (e) {
       /* reported through the error listener */
     }
+  }
+
+  /** AP-1.3 – the language picked last time (per profile) is taken again when the stream has it. */
+  applyTrackPrefs() {
+    const pid = model.profile.id;
+    const audio = local.get('pref.audioLang.' + pid, null), text = local.get('pref.textLang.' + pid, null);
+    if (!audio && !text) return;
+    const tracks = engine.tracks();
+    const a = audio && tracks.find((t) => t.kind === 'AUDIO' && t.lang === audio);
+    if (a && engine.currentTrack('AUDIO') !== a.index) engine.selectTrack('AUDIO', a.index);
+    const t = text && text !== 'off' && tracks.find((x) => x.kind === 'TEXT' && x.lang === text);
+    if (t && !local.get('pref.subsOff', true)) engine.selectTrack('TEXT', t.index);
   }
 
   /** Leaves the player; saves the position and hands it over to the iPhone. */
@@ -92,6 +105,8 @@ class Player {
     clearInterval(this.watchTimer);
     clearTimeout(this.hideTimer);
     clearTimeout(this.seekTimer);
+    clearTimeout(this.reconnectTimer);
+    clearTimeout(this.digitTimer);
     clearInterval(this.diagTimer);
     this.diag = null;
     this.active = false;
@@ -135,6 +150,18 @@ class Player {
         return;
       }
     }
+    // AP-1.6 – live: the same channel again after 3, 8, 20 s (zapping away stays possible)
+    if (this.mode === 'live' && this.channel && (this.reconnects || 0) < 3) {
+      const wait = [3, 8, 20][this.reconnects || 0];
+      this.reconnects = (this.reconnects || 0) + 1;
+      app.toast(`Verbindung weg – neuer Versuch in ${wait} s`, 3000);
+      const ch = this.channel;
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => {
+        if (this.active && this.channel === ch) this.load(model.streamURL(liveItem(ch)), 0);
+      }, wait * 1000);
+      return;
+    }
     app.toast('Wiedergabe nicht möglich' + (e ? ` (${String(e).slice(0, 60)})` : ''), 6000);
     this.stop();
   }
@@ -144,13 +171,14 @@ class Player {
     const dur = engine.duration || this.time;
     const next = this.queue[0];
     model.saveProgress(this.item, dur, dur, next);
-    if (next) this.playNext();
+    if (next && !this.upNextStill) this.playNext();
     else this.stop();
   }
 
   playNext() {
     const next = this.queue.shift();
     if (!next) return;
+    this.hideUpNext();
     this.save(true);
     const url = model.streamURL(next);
     this.item = next;
@@ -221,12 +249,49 @@ class Player {
     if (this.mode === 'vod') {
       this.save(false);
       if (this.controlsShown) this.update();
-      // end credits: offer the next episode
-      if (this.nextBtn && isFinished(this.time, engine.duration) && !this.creditsShown) {
-        this.creditsShown = true;
-        this.showControls('next');
-      }
+      this.upNextTick();
     }
+  }
+
+  /**
+   * AP-1.7 – like the Fire TV: 25 s before the end a panel with the next episode and a 10 s
+   * countdown; after 3 episodes in a row without a key press "Schaust du noch?" instead.
+   */
+  upNextTick() {
+    const next = this.queue[0], dur = engine.duration;
+    if (!next || !(dur > 60) || engine.paused) return;
+    const left = dur - (engine.time || this.time);
+    if (left > 25 || this.upNextFor === this.item.key) {
+      if (this.upNext && left > 25) this.hideUpNext();
+      if (!this.upNext) return;
+    }
+    if (!this.upNext) {
+      this.upNextFor = this.item.key;
+      this.upNextAt = Date.now() + 10000;
+      const still = (this.autoInARow || 0) >= 3;
+      this.upNextStill = still;
+      this.upNextCount = h('span', null, '');
+      this.upNext = h('div.upnext', null,
+        img(next.image, 'upnext-pic'),
+        h('div.upnext-text', null,
+          h('p.muted', null, still ? 'Schaust du noch?' : 'Nächste Folge'),
+          h('h3', null, next.subtitle || next.title),
+          h('div.buttons', { dataset: { row: 'upnext' } },
+            h('button.btn.primary.focusable', { dataset: { fid: 'un-play' }, onclick: () => { this.autoInARow = 0; this.hideUpNext(); this.playNext(); } },
+              h('span', null, still ? 'Weiterschauen' : 'Jetzt abspielen'), this.upNextCount),
+            h('button.btn.focusable', { dataset: { fid: 'un-credits' }, onclick: () => { this.autoInARow = 0; this.hideUpNext(); } }, h('span', null, still ? 'Aufhören' : 'Abspann ansehen')))));
+      this.el.appendChild(this.upNext);
+      this.hideControls();
+      F.restore('un-play', this.el);
+    }
+    if (this.upNextStill) return;   // waits for a key press
+    const s = Math.max(0, Math.ceil((this.upNextAt - Date.now()) / 1000));
+    this.upNextCount.textContent = '\u00a0·\u00a0' + s + ' s';
+    if (s <= 0) { this.autoInARow = (this.autoInARow || 0) + 1; this.hideUpNext(); this.playNext(); }
+  }
+
+  hideUpNext() {
+    if (this.upNext) { this.upNext.remove(); this.upNext = null; }
   }
 
   update() {
@@ -270,6 +335,10 @@ class Player {
     let d;
     const pick = (kind, index) => {
       if (kind === 'TEXT') local.set('pref.subsOff', index < 0);
+      const tr = tracks.find((t) => t.kind === kind && t.index === index);
+      const pid = model.profile.id;
+      if (kind === 'AUDIO' && tr && tr.lang) local.set('pref.audioLang.' + pid, tr.lang);
+      if (kind === 'TEXT') local.set('pref.textLang.' + pid, index < 0 ? 'off' : tr && tr.lang ? tr.lang : null);
       engine.selectTrack(kind, index);
       d.close();
     };
@@ -286,7 +355,9 @@ class Player {
   liveOptions() {
     let d;
     const go = (fn) => { d.close(); fn(); };
+    const prev = this.prevChannel;
     d = app.dialog([h('h2', null, 'Einstellungen'),
+      prev ? h('button.option.focusable', { onclick: () => go(() => this.backToPrevious()) }, h('span.ic-space'), h('span', null, 'Zurück zu ' + prev.name, h('small', null, 'oder Taste 0 bzw. PRE-CH'))) : null,
       h('button.option.focusable', { onclick: () => go(() => this.fitPanel()) }, h('span.ic-space'), h('span', null, 'Bildformat', h('small', null, ({ fit: 'Ganzes Bild', zoom: 'Bildschirm füllen', auto: 'Automatisch' })[local.get('pref.fit', 'fit')] || 'Ganzes Bild'))),
       h('button.option.focusable', { onclick: () => go(() => this.tracksPanel()) }, h('span.ic-space'), h('span', null, 'Ton & Untertitel', h('small', null, 'Sprache und Untertitel dieses Senders')))], { cls: 'panel-right' });
   }
@@ -310,6 +381,7 @@ class Player {
 
   // MARK: live TV
   tune(channel) {
+    if (this.channel && this.channel.id !== channel.id) this.prevChannel = this.channel;
     this.channel = channel;
     this.retried = false;
     model.rememberWatched(channel);
@@ -356,7 +428,7 @@ class Player {
         now ? h('div.b-now', null, h('span.time', null, `${hhmm(now.start)}–${hhmm(now.stop)}`), now.title) : h('div.b-now.muted', null, 'Keine Programminfos'),
         now ? h('div.b-bar', null, h('div.bar', { style: { width: (progressOf(now) * 100).toFixed(1) + '%' } })) : null,
         next ? h('div.b-next', null, h('span.time', null, 'Danach ' + hhmm(next.start)), next.title) : null),
-      h('div.b-hints', null, h('span', null, 'OK  Senderliste'), h('span', null, '▲ ▼  umschalten'), h('span', null, '▶  Bildformat & Ton'),
+      h('div.b-hints', null, h('span', null, 'OK  Senderliste'), h('span', null, '▲ ▼  umschalten'), h('span', null, '0–9  Sender'), h('span', null, '▶  Bildformat & Ton'),
         h('span', null, h('span.red', null, '● '), model.isFavorite(c) ? 'Favorit entfernen' : 'Als Favorit merken')));
   }
 
@@ -392,6 +464,12 @@ class Player {
   onKey(code) {
     if (code === K.BLUE) { this.toggleDiagnostics(); return; }
     if (this.mode === 'live') return this.liveKey(code);
+    this.autoInARow = 0;   // somebody is watching
+    if (this.upNext) {
+      if (code === K.LEFT || code === K.RIGHT) { F.move(code === K.LEFT ? 'left' : 'right'); return; }
+      if (code === K.ENTER) { const f = this.upNext.querySelector('.focused'); if (f) f.click(); return; }
+      if (code === K.BACK) { this.hideUpNext(); return; }
+    }
     const shown = this.controlsShown;
     switch (code) {
       case K.BACK:
@@ -432,13 +510,39 @@ class Player {
     }
   }
 
+  /** AP-1.4 – the previous channel (PRE-CH, or 0 alone). */
+  backToPrevious() {
+    const p = this.prevChannel;
+    if (!p) { app.toast('Noch kein vorheriger Sender'); return; }
+    if (!this.list.some((c) => c.id === p.id)) this.list = [p].concat(this.list);
+    this.tune(p);
+  }
+
+  /** AP-1.4 – digits pick the n-th channel of the list (numbers as in the channel list). */
+  digit(d) {
+    this.digits = ((this.digits || '') + d).slice(0, 4);
+    if (!this.digitBox) { this.digitBox = h('div.digit-box'); this.el.appendChild(this.digitBox); }
+    this.digitBox.textContent = this.digits;
+    clearTimeout(this.digitTimer);
+    this.digitTimer = setTimeout(() => {
+      const n = Number(this.digits);
+      this.digits = '';
+      if (this.digitBox) { this.digitBox.remove(); this.digitBox = null; }
+      if (n === 0) { this.backToPrevious(); return; }
+      const c = this.list[n - 1];
+      if (c) this.tune(c); else app.toast(`Es gibt nur ${this.list.length} Sender in „${this.category}“`);
+    }, 1500);
+  }
+
   liveKey(code) {
+    if (code >= 48 && code <= 57) { this.digit(code - 48); return; }
     switch (code) {
       case K.BACK: case K.STOP: this.stop(); return;
       case K.UP: case K.CH_UP: this.zap(-1); return;
       case K.DOWN: case K.CH_DOWN: this.zap(1); return;
       case K.ENTER: this.channelList(); return;
       case K.RIGHT: this.liveOptions(); return;
+      case K.PRECH: this.backToPrevious(); return;
       case K.INFO: case K.LEFT: this.flashBanner(); return;
       case K.RED: model.toggleFavorite(this.channel); this.renderBanner(); this.flashBanner(); return;
       case K.PLAYPAUSE: engine.toggle(); return;
