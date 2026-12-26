@@ -501,6 +501,7 @@ struct DevicesPage: View {
                 Task { await model.refreshCatalog(force: true, background: false) }
             }
             }
+            BackupSection()
             Section("Verlauf (Profil „\(model.profile.name)“)") {
             ActionRow(title: "Live-Verlauf löschen", confirm: "Die zuletzt gesehenen Sender löschen?", destructive: true) { model.clearLiveHistory() }
             ActionRow(title: "Film-Verlauf löschen", confirm: "Alle Filme aus „Weiterschauen“ löschen – auf allen Geräten?", destructive: true) { model.clearProgress(prefix: "vod:") }

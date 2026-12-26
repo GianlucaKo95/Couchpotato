@@ -632,6 +632,15 @@ final class AppModel: ObservableObject {
         return c
     }
 
+    /// AP-1.9 – a backup file replaces the household data here (and on the TVs at the next sync).
+    func restoreBackup(_ snapshot: [String: Any]) {
+        data.replace(with: snapshot)
+        catalog = withChannelNames(catalog)
+        memo = [:]
+        objectWillChange.send()
+        if household.linked { Task { await syncNow(quiet: true) } }
+    }
+
     /// Empty name = the provider's name again.
     func renameChannel(_ id: Int64, _ name: String) {
         var names = channelNames
