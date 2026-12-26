@@ -258,26 +258,33 @@ internal fun CatalogSection(vm: HomeViewModel, state: HomeState, setStatus: (Str
     )
     Hint(state.imageInfo)
     if (state.indexStatus.isNotBlank()) Hint(state.indexStatus)
-    // one-off measurement for the roadmap (programme guide, catch-up)
-    var probe by remember { mutableStateOf<List<String>?>(null) }
+    // one-off measurement for the roadmap (programme guide, catch-up). The result goes into the
+    // row's own text – lines under the last row stayed below the screen edge – and is kept.
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val probePrefs = remember { ctx.getSharedPreferences("player", android.content.Context.MODE_PRIVATE) }
+    var probe by remember { mutableStateOf(probePrefs.getString("epgProbe", null)) }
     var probing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     SettingRow(
         title = "Programmdaten prüfen",
-        description = "Lädt einmal das komplette Programm des Anbieters und zählt Sender, Sendungen und Archiv · 2 Anfragen",
-        value = if (probing) "läuft …" else "Prüfen",
+        description = when {
+            probing -> "Lädt das komplette Programm des Anbieters … das kann ein, zwei Minuten dauern."
+            probe != null -> probe!!
+            else -> "Lädt einmal das komplette Programm des Anbieters und zählt Sender, Sendungen und Archiv · 2 Anfragen"
+        },
+        value = if (probing) "läuft …" else if (probe != null) "Neu prüfen" else "Prüfen",
     ) {
         if (probing) return@SettingRow
         probing = true
-        probe = listOf("Lädt das Programm … das kann eine Weile dauern.")
         scope.launch {
-            probe = try {
-                XtreamClient(vm.catalog.config()).probeEpg().lines()
+            val text = try {
+                XtreamClient(vm.catalog.config()).probeEpg().lines().joinToString("\n")
             } catch (e: Exception) {
-                listOf("Fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}")
+                "Fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}"
             }
+            probePrefs.edit().putString("epgProbe", text).apply()
+            probe = text
             probing = false
         }
     }
-    probe?.forEach { Hint(it) }
 }
