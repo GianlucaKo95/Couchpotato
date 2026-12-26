@@ -353,3 +353,59 @@ body.playing .toast { z-index: 60; }
 .dialog.trailer-dialog { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; max-width: none; min-width: 0; padding: 0; border-radius: 0; background: #000; box-shadow: none; }
 .trailer-frame { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; background: #000; }
 .trailer-host { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+
+/* detail extras from TMDB (like the Fire TV) */
+.facts-line { display: flex; align-items: center; margin: -18px 0 28px; font-size: 28px; }
+.facts-line > * { margin-right: 22px; }
+.facts-line .fsk { font-size: 24px; font-weight: 600; padding: 4px 12px; border-radius: 10px; }
+.facts-line .rating { font-weight: 600; }
+.also { color: #9AA3A6; font-size: 24px; margin-top: 14px; }
+.also b { color: #C9CDCE; font-weight: 500; }
+.tmdb-note { color: #9AA3A6; font-size: 22px; margin: 10px 96px 40px; }
+.series .episodes + .row, .detail .row { margin-top: 26px; }
+
+/* new episodes on "Weiterschauen" */
+.wide .new-badge { position: absolute; left: 14px; top: 14px; background: #E8B86D; color: #1B1408; font-size: 22px; font-weight: 600; padding: 4px 12px; border-radius: 10px; }
+
+/* kids profile (Fire TV "Kinderprofil"): blue sky, Baloo, sun-yellow focus */
+body.kid { background: #2A7DE1; }
+body.kid::before { content: ''; position: absolute; left: 1300px; top: -300px; width: 900px; height: 900px; border-radius: 50%; background: rgba(255, 255, 255, .07); z-index: -1; }
+body.kid::after { content: ''; position: absolute; left: -200px; top: 760px; width: 560px; height: 560px; border-radius: 50%; background: rgba(255, 255, 255, .06); z-index: -1; }
+body.kid h1, body.kid h2, body.kid .row-title, body.kid .tab, body.kid .btn, body.kid .kid-title { font-family: Baloo, Inter, sans-serif; font-weight: 800; }
+body.kid .row-title { color: #fff; font-size: 36px; }
+body.kid .caption, body.kid .sub, body.kid .muted, body.kid .facts, body.kid .credits { color: #DCEBFF; }
+body.kid .poster.focused .poster-pic, body.kid .wide.focused .wide-pic, body.kid .channel.focused .logo-tile { box-shadow: 0 0 0 10px #FFD23F, 0 18px 40px rgba(0, 0, 0, .35); }
+body.kid .btn { background: rgba(255, 255, 255, .18); color: #fff; }
+body.kid .btn.primary { background: #FFD23F; color: #0D2B55; }
+body.kid .btn.focused { background: #fff; color: #0D2B55; }
+body.kid .tab.focused, body.kid .cat.focused, body.kid .pill.focused, body.kid .chip.focused { background: #FFD23F; color: #0D2B55; }
+body.kid .backdrop-shade { background: linear-gradient(90deg, rgba(42, 125, 225, .97) 35%, rgba(42, 125, 225, .55) 70%, rgba(42, 125, 225, .25)); }
+.kid-head { display: flex; align-items: center; padding: 10px 96px 0; }
+.kid-head .avatar { width: 120px; height: 120px; margin-right: 30px; }
+.kid-head h1 { font-family: Baloo, Inter, sans-serif; font-weight: 800; font-size: 64px; color: #fff; }
+.kid-head p { font-size: 30px; color: #DCEBFF; font-weight: 600; }
+.kid-big { display: flex; padding: 30px 96px 50px; }
+.kid-big-btn { flex: 1; height: 190px; margin-right: 32px; border-radius: 36px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; font-family: Baloo, Inter, sans-serif; font-weight: 800; font-size: 44px; box-shadow: 0 10px 0 rgba(0, 0, 0, .14); }
+.kid-big-btn:last-child { margin-right: 0; }
+.kid-big-btn .icon { width: 64px; height: 64px; margin-bottom: 10px; }
+.kid-big-btn.focused { transform: scale(1.06); box-shadow: 0 0 0 10px #FFD23F, 0 18px 40px rgba(0, 0, 0, .35); }
+.kid-hint { color: #DCEBFF; font-size: 30px; font-weight: 700; margin: 24px 96px; }
+.kid-bubble-row { display: flex; align-items: center; margin: 4px 0 26px; }
+.kid-bear { width: 130px; height: 130px; margin-right: 22px; }
+.kid-bubble { background: #fff; color: #0D2B55; font-family: Baloo, Inter, sans-serif; font-weight: 800; font-size: 32px; padding: 18px 30px; border-radius: 34px; }
+.kid-bubble.center { text-align: center; margin: 10px auto 40px; max-width: 1200px; }
+.dialog-backdrop.kid-lock-backdrop { background: #2A7DE1; z-index: 45; }
+.dialog.kid-lock { background: transparent; box-shadow: none; text-align: center; max-width: 1500px; }
+.dialog.kid-lock .buttons { justify-content: center; display: flex; }
+.kid-title { font-size: 76px; color: #fff; margin: 10px 0 20px; }
+.kid-lock-art { position: relative; width: 420px; height: 280px; margin: 0 auto; }
+.kid-moon { position: absolute; right: 0; top: 0; width: 130px; height: 130px; border-radius: 50%; background: #FFD23F; overflow: hidden; }
+.kid-moon::after { content: ''; position: absolute; left: 50px; top: -16px; width: 110px; height: 110px; border-radius: 50%; background: #2A7DE1; }
+.kid-sleepy { position: absolute; left: 50px; bottom: 0; width: 220px; height: 220px; transform: rotate(-14deg); }
+.kid-z { position: absolute; color: #fff; font-family: Baloo, Inter, sans-serif; font-weight: 800; }
+.kid-z.z1 { left: 260px; top: 70px; font-size: 48px; }
+.kid-z.z2 { left: 290px; top: 20px; font-size: 62px; }
+.kid-z.z3 { left: 220px; top: -40px; font-size: 80px; }
+.dialog.kid-lock .btn.primary { background: #FFD23F; color: #0D2B55; font-family: Baloo, Inter, sans-serif; font-weight: 800; }
+.dialog.kid-lock .btn { background: rgba(255, 255, 255, .2); color: #fff; font-family: Baloo, Inter, sans-serif; font-weight: 800; }
+.dialog.kid-lock .btn.focused { background: #fff; color: #0D2B55; }
