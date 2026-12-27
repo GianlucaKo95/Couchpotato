@@ -129,14 +129,14 @@ class EpgStore(context: Context) {
         var curId: String? = null; val curNames = ArrayList<String>()
         var progCh: Int? = null; var progStart = 0L; var progStop = 0L; var progTitle: String? = null
         fun channelIndex(id: String): Int = index.getOrPut(id) {
-            channels += Channel(id, emptyList()); shows += ArrayList(); channels.size - 1
+            channels.add(Channel(id, emptyList())); shows.add(ArrayList()); channels.size - 1
         }
         var ev = x.eventType
         while (ev != XmlPullParser.END_DOCUMENT) {
             when (ev) {
                 XmlPullParser.START_TAG -> when (x.name) {
                     "channel" -> { curId = x.getAttributeValue(null, "id"); curNames.clear() }
-                    "display-name" -> if (curId != null) runCatching { x.nextText() }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { curNames += it }
+                    "display-name" -> if (curId != null) runCatching { x.nextText() }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { curNames.add(it) }
                     "programme" -> {
                         val ch = x.getAttributeValue(null, "channel")
                         val start = time(x.getAttributeValue(null, "start"))
@@ -155,7 +155,7 @@ class EpgStore(context: Context) {
                     "programme" -> {
                         val i = progCh
                         val t = progTitle
-                        if (i != null && !t.isNullOrEmpty()) shows[i] += Show(progStart, progStop, t)
+                        if (i != null && !t.isNullOrEmpty()) shows[i].add(Show(progStart, progStop, t))
                         progCh = null
                     }
                 }
