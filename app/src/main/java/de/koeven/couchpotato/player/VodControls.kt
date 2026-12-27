@@ -257,6 +257,7 @@ internal class VodControls(private val a: PlayerActivity, root: FrameLayout) {
         a.handler.removeCallbacks(previewSeek)
         player.setSeekParameters(SeekParameters.DEFAULT)
         player.seekTo(target)
+        a.intro?.userSeek(scrubOrigin, target)   // AP-4.2 – learn where the intro ends
         scrubPos = null
         player.playWhenReady = true      // like Netflix: OK on the timeline plays from there
         refresh()

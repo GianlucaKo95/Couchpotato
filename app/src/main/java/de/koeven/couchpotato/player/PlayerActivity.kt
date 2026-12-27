@@ -58,6 +58,7 @@ class PlayerActivity : Activity() {
     internal lateinit var split: TwitchSplit
     internal lateinit var channels: ChannelPanel
     internal lateinit var upNext: UpNextPanel
+    internal var intro: IntroSkip? = null
     private lateinit var tracks: TrackMemory
     /** Sound on Sonos speakers instead of the stick (see [SonosAudioSink]). */
     internal lateinit var sonos: SonosLink
@@ -137,6 +138,7 @@ class PlayerActivity : Activity() {
         }
         live = LiveSession(this)
         upNext = UpNextPanel(this, root)
+        if (!isLive) intro = IntroSkip(this, root)   // AP-4.2
         overlays = PlayerOverlays(this, root)
         split = TwitchSplit(this, root)
         channels = ChannelPanel(this, root)
@@ -319,6 +321,7 @@ class PlayerActivity : Activity() {
         periodicChecks()
         controls?.takeIf { it.visible }?.refresh()
         if (!isLive) upNext.update()
+        intro?.update()
     }
 
     private var digits = ""
@@ -568,6 +571,14 @@ class PlayerActivity : Activity() {
         if (event.keyCode == KeyEvent.KEYCODE_MENU) {
             if (event.action == KeyEvent.ACTION_UP) overlays.showMenu()
             return true
+        }
+        // AP-4.2 – "Intro überspringen": OK presses it, Back hides it
+        intro?.takeIf { it.visible && controls?.visible != true }?.let { i ->
+            when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> { if (event.action == KeyEvent.ACTION_UP) i.skip(); return true }
+                KeyEvent.KEYCODE_BACK -> { if (event.action == KeyEvent.ACTION_UP) i.hide(); return true }
+                else -> i.hide()
+            }
         }
         // films & series: Netflix-like controls
         controls?.let { c ->
