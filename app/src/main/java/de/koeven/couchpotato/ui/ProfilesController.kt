@@ -91,6 +91,9 @@ class ProfilesController(
     /** PIN needed to leave a kids profile (and to open the settings there). */
     fun pinNeeded(): Boolean = Profiles.active(app).kid && Profiles.hasPin(app)
 
+    /** AP-4.6 – settings and home layout locked in every profile (until the PIN was entered). */
+    fun settingsPinNeeded(): Boolean = pinNeeded() || de.koeven.couchpotato.data.LauncherLock.locked(app)
+
     fun setKidCategory(key: String, allowed: Boolean) {
         Profiles.setKidCategory(app, key, allowed)
         refresh()

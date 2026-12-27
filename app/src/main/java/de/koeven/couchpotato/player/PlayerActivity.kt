@@ -99,12 +99,6 @@ class PlayerActivity : Activity() {
                 .setUpstreamDataSourceFactory(upstream)
                 .setFlags(androidx.media3.datasource.cache.CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR)
         }
-        val loadControl = androidx.media3.exoplayer.DefaultLoadControl.Builder()
-            // up to 3 minutes ahead, but never more than 64 MB in memory (4K: about 30 s, HD: 2–3 min)
-            .setBufferDurationsMs(30_000, 180_000, 2_500, 5_000)
-            .setTargetBufferBytes(64 * 1024 * 1024)
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .build()
         sonos = SonosLink(object : SonosLink.Listener {
             override fun failed(message: String) = runOnUiThread { onSonosFailed(message) }
             override fun playing() = runOnUiThread { toast("Ton über Sonos · ${sonos.speakers.joinToString(" + ") { it.room }}") }
@@ -112,14 +106,20 @@ class PlayerActivity : Activity() {
         })
         sonos.trimMs = SonosPrefs.trimMs(this)
         val renderers = SonosRenderersFactory(this, sonos)
+            .also { it.setEnableDecoderFallback(PlaybackOptions.decoderFallback(this)) }   // AP-4.3
         player = ExoPlayer.Builder(this, renderers)
             .setMediaSourceFactory(DefaultMediaSourceFactory(sourceFactory))
-            .setLoadControl(if (isLive) androidx.media3.exoplayer.DefaultLoadControl() else loadControl)
+            .setLoadControl(PlaybackOptions.loadControl(this, isLive))
             .setSeekBackIncrementMs(10_000)
             .setSeekForwardIncrementMs(30_000)
             .build()
 
         sonosSink = renderers.sink
+        // AP-4.3 – tunneling (4K/HDR) only while the sound stays on the Fire TV
+        if (PlaybackOptions.tunneling(this) && SonosPrefs.selected(this).isEmpty())
+            (player.trackSelector as? androidx.media3.exoplayer.trackselection.DefaultTrackSelector)?.let {
+                it.parameters = it.buildUponParameters().setTunnelingEnabled(true).build()
+            }
         // the sound stays on the Sonos rooms picked last time, until "Fire TV" is picked again
         SonosPrefs.selected(this).takeIf { it.isNotEmpty() }?.let { startSonos(it) }
 

@@ -177,6 +177,8 @@ private fun CouchpotatoApp(vm: HomeViewModel, homeTick: Int) {
     // something that needs the parents' PIN first (leaving a kids profile, settings in a kids profile)
     var pinAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     val guarded: (() -> Unit) -> Unit = { action -> if (vm.profiles.pinNeeded()) pinAction = action else action() }
+    // AP-4.6 – settings may be locked in every profile
+    val guardedSettings: (() -> Unit) -> Unit = { action -> if (vm.profiles.settingsPinNeeded()) pinAction = action else action() }
 
     // The tabs of the top bar switch areas: Start = home, the others = Mediathek on that tab.
     val nav = remember {
@@ -189,7 +191,7 @@ private fun CouchpotatoApp(vm: HomeViewModel, homeTick: Int) {
             },
             search = { if (stack.lastOrNull() != Screen.Search) stack = stack + Screen.Search },
             settings = {
-                guarded { if (stack.lastOrNull() != Screen.Settings) stack = stack + Screen.Settings }
+                guardedSettings { if (stack.lastOrNull() != Screen.Settings) stack = stack + Screen.Settings }
             },
             profiles = { vm.profiles.showPicker() },
             guide = { if (stack.lastOrNull() != Screen.Guide) stack = stack + Screen.Guide },
@@ -202,6 +204,7 @@ private fun CouchpotatoApp(vm: HomeViewModel, homeTick: Int) {
     pinAction?.let { action ->
         PinDialog(title = "Eltern-PIN", onDismiss = { pinAction = null }) { pin ->
             if (vm.profiles.checkPin(pin)) {
+                de.koeven.couchpotato.data.LauncherLock.unlock()
                 pinAction = null
                 action()
                 true

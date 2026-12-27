@@ -224,6 +224,7 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
                         Section.Profiles -> ProfilesSection(vm, state)
                         Section.System -> {
                             AboutSection(state)
+                            SubPage { PlaybackSection() }   // AP-4.3
                             DeviceFeatureSections()      // only what this device can do (DeviceFeatures.kt)
                             SubPage { CatalogSection(vm, state) { status = it } }
                         }

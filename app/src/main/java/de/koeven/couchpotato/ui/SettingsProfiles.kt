@@ -202,6 +202,21 @@ internal fun ProfilesSection(vm: HomeViewModel, state: HomeState) {
     if (!state.hasPin && state.profiles.any { it.kid }) {
         Text("Ohne PIN kann das Kinderprofil frei verlassen werden.", color = CpColors.Error, style = MaterialTheme.typography.bodySmall)
     }
+    // AP-4.6 – lock settings and home layout in every profile
+    val lockCtx = androidx.compose.ui.platform.LocalContext.current
+    var launcherLock by remember { mutableStateOf(de.koeven.couchpotato.data.LauncherLock.enabled(lockCtx)) }
+    SettingRow(
+        title = "Einstellungen sperren",
+        description = if (state.hasPin) "Einstellungen und Startbildschirm (Apps verschieben, ausblenden) in jedem Profil nur mit Eltern-PIN – danach 10 Minuten offen"
+            else "Zuerst eine Eltern-PIN festlegen",
+        value = if (launcherLock && state.hasPin) "an" else "aus",
+    ) {
+        if (state.hasPin) {
+            launcherLock = !launcherLock
+            de.koeven.couchpotato.data.LauncherLock.setEnabled(lockCtx, launcherLock)
+            if (launcherLock) de.koeven.couchpotato.data.LauncherLock.unlock()   // you're in here, so it stays open for now
+        } else showSetPin = true
+    }
     SettingRow(
         title = "Kategorien für Kinder",
         description = "Nur diese Kategorien sehen Kinderprofile – in Mediathek, Suche, Reihen und Live-TV",

@@ -7,6 +7,13 @@ import de.koeven.couchpotato.data.AppsRepository
 class AppsController(private val ctx: HomeContext) {
     private val settings get() = ctx.settings
 
+    /** AP-4.6 – with the launcher locked, the home layout stays as it is (a note says why). */
+    fun locked(): Boolean {
+        val l = de.koeven.couchpotato.data.LauncherLock.locked(ctx.app)
+        if (l) Notice.show("Startbildschirm gesperrt – in den Einstellungen mit der Eltern-PIN ändern")
+        return l
+    }
+
     fun sorted(apps: List<AppEntry>): List<AppEntry> {
         if (settings.appsCustomOrder) {
             val order = settings.appOrder().withIndex().associate { (i, pkg) -> pkg to i }
@@ -22,6 +29,7 @@ class AppsController(private val ctx: HomeContext) {
 
     /** Moves an app by [delta]; switches to the user's own order on first use. Returns the new index. */
     fun move(pkg: String, delta: Int): Int {
+        if (locked()) return ctx.state.value.apps.indexOfFirst { it.packageName == pkg }.coerceAtLeast(0)
         val list = ctx.state.value.apps.toMutableList()
         val i = list.indexOfFirst { it.packageName == pkg }
         if (i < 0) return 0
@@ -59,6 +67,7 @@ class AppsController(private val ctx: HomeContext) {
     }
 
     fun hide(pkg: String) {
+        if (locked()) return
         settings.hideApp(pkg)
         ctx.refreshLocalLater()
     }

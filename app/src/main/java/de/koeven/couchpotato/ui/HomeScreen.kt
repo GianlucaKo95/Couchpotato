@@ -628,8 +628,9 @@ fun HomeScreen(
         is HomeMenu.App -> ContextMenu(
             title = m.app.label,
             actions = listOf(
-                MenuAction("Verschieben") { moving = Moving(HomeRows.APPS, m.app.packageName) },
+                MenuAction("Verschieben") { if (!vm.apps.locked()) moving = Moving(HomeRows.APPS, m.app.packageName) },
                 MenuAction("Ausblenden") {
+                    if (vm.apps.locked()) return@MenuAction
                     removed("a:${m.app.packageName}", state.apps.map { "a:${it.packageName}" })
                     vm.apps.hide(m.app.packageName)
                     Notice.show("${m.app.label} ausgeblendet (Einstellungen → zurücksetzen)")
