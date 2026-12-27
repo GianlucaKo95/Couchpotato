@@ -10,6 +10,7 @@ import coil.memory.MemoryCache
 class CouchpotatoApp : Application(), ImageLoaderFactory {
     override fun onCreate() {
         super.onCreate()
+        runCatching { de.koeven.couchpotato.data.Providers.register(this, de.koeven.couchpotato.data.SettingsStore(this).config()) }   // AP-4.5
         de.koeven.couchpotato.data.Reminders.Foreground.install(this)   // reminders switch only when we are in front
         de.koeven.couchpotato.player.TvLink.install(this)   // link to the iPhone app (same household, same Wi-Fi)
         de.koeven.couchpotato.player.HausgeistLink.install(this)   // voice control via the family's Hausgeist (if paired)

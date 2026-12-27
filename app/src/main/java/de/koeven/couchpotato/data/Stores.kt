@@ -48,6 +48,7 @@ class SettingsStore(context: Context) {
             .putString("user", c.user.trim())
             .putString("pass", c.pass.trim())
             .apply()
+        Providers.register(ctx, c)   // AP-4.5
     }
 
     /** true = login is entered as one complete link instead of server/user/password. */
@@ -251,6 +252,7 @@ class WatchedStore(context: Context) {
 /** Playback positions. One entry per movie, and at most one per series. */
 /** Positions for "Weiterschauen" – one store per profile. */
 class ProgressStore(context: Context) {
+    private val ctx = context.applicationContext
     private val p = context.getSharedPreferences("progress" + Profiles.suffix(context), Context.MODE_PRIVATE)
     private val history = WatchHistory(context)
     private val watched = WatchedStore(context)
@@ -298,6 +300,7 @@ class ProgressStore(context: Context) {
             .put("dur", e.durationMs)
             .put("at", e.updatedAt)
             .put("upNext", e.upNext)
+        Providers.active(ctx)?.let { json.put("prov", it) }   // AP-4.5
         edit.putString(e.item.key, json.toString()).apply()
     }
 
