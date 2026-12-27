@@ -171,6 +171,12 @@ final class PlayerEngine: NSObject, ObservableObject {
         objectWillChange.send()
     }
 
+    /// AP-4.1 – an external subtitle file (OpenSubtitles), selected right away.
+    func addSubtitle(_ file: URL) {
+        player.addPlaybackSlave(file, type: .subtitle, enforce: true)
+        objectWillChange.send()
+    }
+
     func selectText(_ id: String?) {
         if let id, let t = player.textTracks.first(where: { $0.trackId == id }) {
             t.isSelectedExclusively = true

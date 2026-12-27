@@ -177,6 +177,7 @@ struct PanelRow: View {
 /// Audio tracks, subtitles and how big they are.
 struct TracksPanel: View {
     @ObservedObject var engine: PlayerEngine
+    var search: (() -> Void)? = nil      // AP-4.1 – films & series only
     let close: () -> Void
 
     var body: some View {
@@ -188,6 +189,7 @@ struct TracksPanel: View {
             PanelHeading(text: "Untertitel")
             PanelRow(text: "Aus", checked: engine.subtitlesOff) { engine.selectText(nil) }
             ForEach(engine.textTracks) { t in PanelRow(text: t.name, checked: t.selected) { engine.selectText(t.id) } }
+            if let search { PanelRow(text: "Untertitel suchen (OpenSubtitles)", checked: false) { search(); close() } }
             PanelHeading(text: "Untertitel-Darstellung")
             ForEach(SubtitleSize.allCases, id: \.self) { s in PanelRow(text: s.label, checked: engine.subtitleSize == s) { engine.subtitleSize = s } }
         }
@@ -280,7 +282,7 @@ struct VodPlayerScreen: View {
                 .allowsHitTesting(chrome.shown)
             if e.buffering && !e.failed { ProgressView().tint(.white).scaleEffect(1.5).allowsHitTesting(false) }
             if e.failed { failure }
-            if panel == .tracks { TracksPanel(engine: e) { withAnimation { panel = nil }; chrome.hold = false; chrome.poke() } }
+            if panel == .tracks { TracksPanel(engine: e, search: { session.loadOpenSubtitles() }) { withAnimation { panel = nil }; chrome.hold = false; chrome.poke() } }
             if panel == .fit { FitPanel(engine: e) { withAnimation { panel = nil }; chrome.hold = false; chrome.poke() } }
             if let s = session.upNextIn, let n = session.next { UpNextCard(session: session, next: n, seconds: s) }
             // AP-4.2 – like Netflix, bottom right

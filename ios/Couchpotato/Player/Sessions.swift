@@ -220,6 +220,25 @@ final class VodSession: ObservableObject {
         engine.seek(to: t)
     }
 
+    /// AP-4.1 – only when asked: costs one of the daily downloads.
+    func loadOpenSubtitles() {
+        guard let model else { return }
+        let current = item
+        let pref = UserDefaults.standard.string(forKey: "cp.textLang." + (UserDefaults.standard.string(forKey: "cp.profile") ?? "main")) ?? ""
+        let lang = pref.count >= 2 && pref != "off" ? String(pref.prefix(2)) : "de"
+        model.notice = "Suche Untertitel …"
+        Task { @MainActor in
+            do {
+                let found = try await OpenSubtitles.fetch(current, model: model, lang: lang)
+                guard self.item == current else { return }
+                engine.addSubtitle(found.file)
+                model.notice = "Untertitel geladen" + (found.name.isEmpty ? "" : " · \(found.name)")
+            } catch {
+                model.notice = error.localizedDescription
+            }
+        }
+    }
+
     /// The user jumped on the timeline – teaches where the intro ends.
     func userSeek(from: Double, to: Double) {
         guard item.kind == "episode", let sid = item.seriesId else { return }
