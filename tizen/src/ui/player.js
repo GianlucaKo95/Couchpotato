@@ -1,6 +1,7 @@
 // Full-screen player for films, episodes and live TV – remote first: OK shows the controls,
 // left/right seek (10 s, faster when held), up/down and P+/P- zap on live TV.
 import { h, clear, icon, clock } from './dom.js';
+import { learnedIntro, observeIntro, FIXED_JUMP_MS } from '../core/intro.js';
 import { K } from './keys.js';
 import * as F from './focus.js';
 import { app } from './app.js';
@@ -250,8 +251,35 @@ class Player {
       this.save(false);
       if (this.controlsShown) this.update();
       this.upNextTick();
+      this.introTick();
     }
   }
+
+  /** AP-4.2 – "Intro überspringen" bottom right: during a learned intro, otherwise 10 s near the start (+85 s). */
+  introTick() {
+    const it = this.item;
+    if (!it || it.kind !== 'episode' || it.seriesId == null || this.upNext || this.controlsShown || !(engine.duration > 60)) { this.hideIntro(); return; }
+    const pos = (engine.time || this.time) * 1000, mark = learnedIntro(it.seriesId);
+    const from = mark ? Math.max(0, mark.from - 2000) : 15000, to = mark ? mark.to : 25000;
+    const inWindow = pos >= from && pos < Math.max(to - 3000, from + 1);
+    const win = it.key + ':' + from;
+    if (inWindow && this.introFor !== win) {
+      this.introFor = win;
+      this.introTarget = mark ? mark.to : pos + FIXED_JUMP_MS;
+      this.introHideAt = Date.now() + (mark ? Math.max(to - pos, 1000) : 10000);
+      this.introBtn = h('button.btn.primary.focusable.intro-skip', { dataset: { fid: 'intro' }, onclick: () => this.skipIntro() }, h('span', null, 'Intro überspringen'));
+      this.el.appendChild(this.introBtn);
+      F.restore('intro', this.el);
+    } else if (this.introBtn && (!inWindow || Date.now() > this.introHideAt)) this.hideIntro();
+  }
+
+  skipIntro() {
+    const t = this.introTarget;
+    this.hideIntro();
+    if (t > 0) { engine.seek(t / 1000); this.time = t / 1000; }
+  }
+
+  hideIntro() { if (this.introBtn) { this.introBtn.remove(); this.introBtn = null; } }
 
   /**
    * AP-1.7 – like the Fire TV: 25 s before the end a panel with the next episode and a 10 s
@@ -311,7 +339,12 @@ class Player {
     this.pendingSeek = Math.max(0, dur > 0 ? Math.min(base + sec, dur - 3) : base + sec);
     this.update();
     clearTimeout(this.seekTimer);
+    if (this.seekFrom == null) this.seekFrom = base;
     this.seekTimer = setTimeout(() => {
+      // AP-4.2 – a forward jump near the start teaches where the intro ends
+      if (this.item && this.item.kind === 'episode' && this.item.seriesId != null)
+        observeIntro(this.item.seriesId, this.item.key, Math.round(this.seekFrom * 1000), Math.round(this.pendingSeek * 1000));
+      this.seekFrom = null;
       engine.seek(this.pendingSeek);
       this.time = this.pendingSeek;
       this.pendingSeek = null;
@@ -465,6 +498,11 @@ class Player {
     if (code === K.BLUE) { this.toggleDiagnostics(); return; }
     if (this.mode === 'live') return this.liveKey(code);
     this.autoInARow = 0;   // somebody is watching
+    if (this.introBtn && !this.controlsShown) {
+      if (code === K.ENTER) { this.skipIntro(); return; }
+      this.hideIntro();
+      if (code === K.BACK) return;
+    }
     if (this.upNext) {
       if (code === K.LEFT || code === K.RIGHT) { F.move(code === K.LEFT ? 'left' : 'right'); return; }
       if (code === K.ENTER) { const f = this.upNext.querySelector('.focused'); if (f) f.click(); return; }
