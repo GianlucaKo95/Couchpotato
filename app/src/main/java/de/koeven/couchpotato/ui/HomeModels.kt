@@ -59,6 +59,8 @@ data class HomeState(
     val favorites: List<LiveChannel> = emptyList(),
     val recentLive: List<LiveChannel> = emptyList(),   // newest first, favourites included
     val nowPlaying: Map<Long, String> = emptyMap(),
+    val guideStatus: String = "",       // AP-2.1: own programme guide (settings line)
+    val guideBusy: Boolean = false,
     val liveInExternalApp: Boolean = false,
     val indexStatus: String = "",
     val searchApps: List<SearchApp> = emptyList(),

@@ -1,0 +1,207 @@
+package de.koeven.couchpotato.data
+
+import android.content.Context
+import android.util.Xml
+import org.json.JSONArray
+import org.json.JSONObject
+import org.xmlpull.v1.XmlPullParser
+import java.io.File
+import java.io.InputStream
+import java.text.SimpleDateFormat
+import java.util.Locale
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
+
+/**
+ * Roadmap AP-2.1 – our own programme guide. Once a day (background budget) or by hand: the
+ * provider's whole xmltv.php plus the epg_channel_id of every channel – 2 requests instead of one
+ * "Jetzt läuft" request per channel. Kept on the stick, so "Jetzt"/"Danach" cost nothing.
+ *
+ * Matching (measured 27.12.: only 159 of 11 465 channels match by id): first the provider's
+ * epg_channel_id, then the cleaned-up name – "DE: ZDF HD" and the guide's "ZDF" / "ZDF.de" both
+ * become "zdf". The names on screen stay as they are; cleaning is only for matching.
+ */
+class EpgStore(context: Context) {
+    private val file = File(context.filesDir, "epg.json.gz")
+
+    data class Show(val start: Long, val stop: Long, val title: String)
+
+    data class Report(
+        val loadedAt: Long, val bytes: Long, val guideChannels: Int, val shows: Int,
+        val byId: Int, val byName: Int, val from: Long, val to: Long,
+    )
+
+    @Volatile private var map: Map<Long, Int> = emptyMap()          // stream id → guide channel
+    @Volatile private var shows: List<List<Show>> = emptyList()
+    @Volatile var report: Report? = null; private set
+
+    /** Reads the stored guide (cheap: a few MB, once per start). */
+    fun load() {
+        if (shows.isNotEmpty() || !file.exists()) return
+        runCatching {
+            val o = JSONObject(GZIPInputStream(file.inputStream()).bufferedReader().use { it.readText() })
+            val m = HashMap<Long, Int>()
+            o.getJSONObject("map").let { j -> j.keys().forEach { k -> m[k.toLong()] = j.getInt(k) } }
+            val ch = o.getJSONArray("ch")
+            val list = (0 until ch.length()).map { i ->
+                val a = ch.getJSONArray(i)
+                (0 until a.length()).map { k -> a.getJSONArray(k).let { Show(it.getLong(0), it.getLong(1), it.getString(2)) } }
+            }
+            map = m; shows = list
+            report = o.optJSONObject("report")?.let { r ->
+                Report(r.getLong("at"), r.getLong("bytes"), r.getInt("gc"), r.getInt("shows"), r.getInt("byId"), r.getInt("byName"), r.getLong("from"), r.getLong("to"))
+            }
+        }
+    }
+
+    val loadedAt: Long get() = report?.loadedAt ?: 0L
+
+    /** What runs now and what comes next on a channel (null = no guide for it). */
+    fun nowNext(streamId: Long, now: Long = System.currentTimeMillis()): Pair<Show?, Show?>? {
+        val idx = map[streamId] ?: return null
+        val list = shows.getOrNull(idx) ?: return null
+        val i = list.indexOfFirst { it.stop > now }
+        if (i < 0) return null to null
+        val cur = list[i].takeIf { it.start <= now }
+        val next = list.getOrNull(if (cur != null) i + 1 else i)
+        return cur to next
+    }
+
+    fun hasGuide(streamId: Long): Boolean = map.containsKey(streamId)
+
+    /** "Jetzt läuft" titles for the given channels, from the stored guide. */
+    fun nowTitles(ids: Collection<Long>): Map<Long, String> {
+        val now = System.currentTimeMillis()
+        return ids.mapNotNull { id -> nowNext(id, now)?.first?.let { id to it.title } }.toMap()
+    }
+
+    /**
+     * Loads and matches the guide. [channels] = the live channels of the catalogue (id + name).
+     * Keeps 6 hours back and everything ahead.
+     */
+    suspend fun download(client: XtreamClient, channels: List<Pair<Long, String>>): Report {
+        val epgIds = client.liveEpgIds()
+        var bytes = 0L
+        val parsed = client.xmltv { input -> Counting(input).let { c -> parse(c).also { bytes = c.count } } }
+        // guide channel lookup: exact id (lower case) and cleaned id/names
+        val byExact = HashMap<String, Int>()
+        val byClean = HashMap<String, Int>()
+        parsed.channels.forEachIndexed { i, ch ->
+            byExact.putIfAbsent(ch.id.lowercase(), i)
+            (listOf(ch.id) + ch.names).map(::clean).filter { it.length >= 2 }.forEach { key ->
+                val old = byClean[key]
+                // the same name twice (several countries): the one with more shows wins
+                if (old == null || parsed.shows[i].size > parsed.shows[old].size) byClean[key] = i
+            }
+        }
+        val m = HashMap<Long, Int>()
+        var byId = 0; var byName = 0
+        for ((id, name) in channels) {
+            val viaId = epgIds[id]?.let { byExact[it.lowercase()] ?: byClean[clean(it)] }
+            if (viaId != null && parsed.shows[viaId].isNotEmpty()) { m[id] = viaId; byId++; continue }
+            val viaName = byClean[clean(name)]
+            if (viaName != null && parsed.shows[viaName].isNotEmpty()) { m[id] = viaName; byName++ }
+        }
+        val all = parsed.shows.sumOf { it.size }
+        val from = parsed.shows.flatten().minOfOrNull { it.start } ?: 0L
+        val to = parsed.shows.flatten().maxOfOrNull { it.stop } ?: 0L
+        val r = Report(System.currentTimeMillis(), bytes, parsed.channels.size, all, byId, byName, from, to)
+        save(m, parsed.shows, r)
+        map = m; shows = parsed.shows; report = r
+        return r
+    }
+
+    private class Guide(val channels: List<Channel>, val shows: List<List<Show>>)
+    private class Channel(val id: String, val names: List<String>)
+
+    private fun parse(input: InputStream): Guide {
+        val x = Xml.newPullParser()
+        x.setInput(input, null)
+        val fmt = SimpleDateFormat("yyyyMMddHHmmss Z", Locale.US)
+        fun time(v: String?): Long? = v?.trim()?.let { t ->
+            val s = if (t.length > 14 && t[14] != ' ') t.substring(0, 14) + " " + t.substring(14).trim() else t
+            runCatching { fmt.parse(if (s.length == 14) "$s +0000" else s)?.time }.getOrNull()
+        }
+        val channels = ArrayList<Channel>()
+        val index = HashMap<String, Int>()
+        val shows = ArrayList<MutableList<Show>>()
+        val keepFrom = System.currentTimeMillis() - 6 * 3_600_000L
+        var curId: String? = null; val curNames = ArrayList<String>()
+        var progCh: Int? = null; var progStart = 0L; var progStop = 0L; var progTitle: String? = null
+        fun channelIndex(id: String): Int = index.getOrPut(id) {
+            channels += Channel(id, emptyList()); shows += ArrayList(); channels.size - 1
+        }
+        var ev = x.eventType
+        while (ev != XmlPullParser.END_DOCUMENT) {
+            when (ev) {
+                XmlPullParser.START_TAG -> when (x.name) {
+                    "channel" -> { curId = x.getAttributeValue(null, "id"); curNames.clear() }
+                    "display-name" -> if (curId != null) runCatching { x.nextText() }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { curNames += it }
+                    "programme" -> {
+                        val ch = x.getAttributeValue(null, "channel")
+                        val start = time(x.getAttributeValue(null, "start"))
+                        val stop = time(x.getAttributeValue(null, "stop"))
+                        progCh = if (ch != null && start != null && stop != null && stop > keepFrom) channelIndex(ch) else null
+                        progStart = start ?: 0L; progStop = stop ?: 0L; progTitle = null
+                    }
+                    "title" -> if (progCh != null && progTitle == null) progTitle = runCatching { x.nextText() }.getOrNull()?.trim()
+                }
+                XmlPullParser.END_TAG -> when (x.name) {
+                    "channel" -> curId?.let { id ->
+                        val i = channelIndex(id)
+                        channels[i] = Channel(id, curNames.toList())
+                        curId = null
+                    }
+                    "programme" -> {
+                        val i = progCh
+                        val t = progTitle
+                        if (i != null && !t.isNullOrEmpty()) shows[i] += Show(progStart, progStop, t)
+                        progCh = null
+                    }
+                }
+            }
+            ev = x.next()
+        }
+        return Guide(channels, shows.map { l -> l.sortedBy { it.start }.distinctBy { it.start } })
+    }
+
+    private fun save(m: Map<Long, Int>, list: List<List<Show>>, r: Report) {
+        val o = JSONObject()
+        o.put("map", JSONObject().apply { m.forEach { (k, v) -> put(k.toString(), v) } })
+        o.put("ch", JSONArray().apply { list.forEach { l -> put(JSONArray().apply { l.forEach { s -> put(JSONArray().put(s.start).put(s.stop).put(s.title)) } }) } })
+        o.put("report", JSONObject().put("at", r.loadedAt).put("bytes", r.bytes).put("gc", r.guideChannels).put("shows", r.shows)
+            .put("byId", r.byId).put("byName", r.byName).put("from", r.from).put("to", r.to))
+        val tmp = File(file.path + ".tmp")
+        GZIPOutputStream(tmp.outputStream()).bufferedWriter().use { it.write(o.toString()) }
+        tmp.renameTo(file)
+    }
+
+    private class Counting(inner: InputStream) : java.io.FilterInputStream(inner) {
+        var count = 0L
+        override fun read(): Int = super.read().also { if (it >= 0) count++ }
+        override fun read(b: ByteArray, off: Int, len: Int): Int = super.read(b, off, len).also { if (it > 0) count += it }
+    }
+
+    companion object {
+        @Volatile private var instance: EpgStore? = null
+        fun get(context: Context): EpgStore = instance ?: synchronized(this) {
+            instance ?: EpgStore(context.applicationContext).also { it.load(); instance = it }
+        }
+
+        private val PREFIX = Regex("""^\s*(\|[^|]{1,12}\||\[[^\]]{1,12}]|\([^)]{1,12}\)|[A-Z]{2,3}\s*[:|▎•]\s*|[A-Z]{2,3}\s+-\s+)""")
+        private val DOMAIN = Regex("""\.(de|at|ch|tv|com|uk|it|fr|tr|nl|be|pl|es)$""", RegexOption.IGNORE_CASE)
+        private val TAGS = Regex("""\b(uhd|fhd|hd|sd|4k|8k|hevc|h\.?265|h\.?264|raw|backup|vip|50fps|60fps|1080p|720p)\b""")
+        private val SUPER = Regex("""[ᴴᴰʰᵈᴿᴬᵂᵁˢᴴ]+""")
+
+        /** "DE: ZDF HD" / "ZDF.de" / "|DE| ZDF ᴴᴰ" → "zdf" (only for matching). */
+        fun clean(raw: String): String {
+            var s = raw.replace(SUPER, " ").trim()
+            s = s.replace(DOMAIN, "")
+            s = s.replace(PREFIX, "")
+            s = s.lowercase(Locale.ROOT)
+                .replace('ä', 'a').replace('ö', 'o').replace('ü', 'u').replace("ß", "ss")
+            s = s.replace(Regex("""\([^)]*\)|\[[^\]]*]"""), " ").replace(TAGS, " ")
+            return s.replace(Regex("[^a-z0-9+]"), "")
+        }
+    }
+}

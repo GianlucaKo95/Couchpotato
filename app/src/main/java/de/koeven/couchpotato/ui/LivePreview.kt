@@ -109,6 +109,7 @@ fun LivePreviewPanel(
     focused: LiveChannel?,
     nowPlaying: String?,
     modifier: Modifier = Modifier,
+    next: de.koeven.couchpotato.data.EpgStore.Show? = null,
 ) {
     val playing = preview.channel
     val shown = playing ?: focused
@@ -159,6 +160,17 @@ fun LivePreviewPanel(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 4.dp),
             )
+            if (next != null) {
+                val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
+                Text(
+                    "Danach ${hm.format(java.util.Date(next.start))}: ${next.title}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = CpColors.TextMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             Text(
                 if (playing != null && playing.id == shown.id) "OK – Vollbild" else "OK – sofort im Vollbild",
                 style = MaterialTheme.typography.labelMedium,

@@ -165,6 +165,11 @@ class SettingsStore(context: Context) {
         get() = p.getLong("epgAt", 0L)
         set(value) = p.edit().putLong("epgAt", value).apply()
 
+    /** Last attempt to load the whole programme guide (AP-2.1). */
+    var guideTriedAt: Long
+        get() = p.getLong("guideTriedAt", 0L)
+        set(value) = p.edit().putLong("guideTriedAt", value).apply()
+
     fun epgTitles(): Map<Long, String> = runCatching {
         val o = JSONObject(p.getString("epgTitles", null) ?: "{}")
         o.keys().asSequence().mapNotNull { k -> k.toLongOrNull()?.let { it to o.getString(k) } }.toMap()

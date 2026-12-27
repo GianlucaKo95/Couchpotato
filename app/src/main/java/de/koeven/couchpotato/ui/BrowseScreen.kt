@@ -243,6 +243,7 @@ fun BrowseScreen(
     // Live TV: a channel you stay on for a second starts in the preview by itself (not for kids:
     // their screen time only runs in the full-screen player)
     val preview = remember { LivePreview(context.applicationContext) }
+    val guide = remember { de.koeven.couchpotato.data.EpgStore.get(context) }
     var focusedChannel by remember { mutableStateOf<LiveChannel?>(null) }
     val previewNow = remember { androidx.compose.runtime.mutableStateMapOf<Long, String>() }
     var resumed by remember { mutableStateOf(0) }    // back from full screen: the preview starts again
@@ -255,7 +256,7 @@ fun BrowseScreen(
             if (!cfg.isValid) return@LaunchedEffect
             preview.play(cfg, ch)
             // what's on now: one request for the channel you actually watch (started by you → no hourly limit)
-            if (state.nowPlaying[ch.id] == null && ch.id !in previewNow) {
+            if (state.nowPlaying[ch.id] == null && ch.id !in previewNow && !guide.hasGuide(ch.id)) {
                 runCatching { XtreamClient(cfg).nowPlaying(ch.id) }.getOrNull()?.let { previewNow[ch.id] = it }
             }
         }
@@ -505,7 +506,7 @@ fun BrowseScreen(
                                         ChannelRow(
                                             channel = ch,
                                             favorite = ch.id in favIds,
-                                            nowPlaying = state.nowPlaying[ch.id] ?: previewNow[ch.id],
+                                            nowPlaying = guide.nowNext(ch.id)?.first?.title ?: state.nowPlaying[ch.id] ?: previewNow[ch.id],
                                             previewing = preview.channel?.id == ch.id,
                                             modifier = (if (i == 0) first else Modifier).leftToSide(zones, true).tileFocus("l:${ch.id}")
                                                 .onFocusChanged { if (it.isFocused) focusedChannel = ch },
@@ -522,7 +523,8 @@ fun BrowseScreen(
                                     LivePreviewPanel(
                                         preview = preview,
                                         focused = fc,
-                                        nowPlaying = (preview.channel ?: fc)?.let { state.nowPlaying[it.id] ?: previewNow[it.id] },
+                                        nowPlaying = (preview.channel ?: fc)?.let { guide.nowNext(it.id)?.first?.title ?: state.nowPlaying[it.id] ?: previewNow[it.id] },
+                                        next = (preview.channel ?: fc)?.let { guide.nowNext(it.id)?.second },
                                         modifier = Modifier.width(previewW),
                                     )
                                 }

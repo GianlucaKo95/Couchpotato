@@ -258,6 +258,12 @@ internal fun CatalogSection(vm: HomeViewModel, state: HomeState, setStatus: (Str
     )
     Hint(state.imageInfo)
     if (state.indexStatus.isNotBlank()) Hint(state.indexStatus)
+    // AP-2.1 – own programme guide: what it covers, load it now (by hand = no hourly limit)
+    SettingRow(
+        title = "Programm (EPG)",
+        description = state.guideStatus.ifBlank { "Noch nicht geladen" },
+        value = if (state.guideBusy) "lädt …" else "Jetzt laden",
+    ) { if (!state.guideBusy) vm.live.refreshGuide(force = true, manual = true) }
     // one-off measurement for the roadmap (programme guide, catch-up). The result goes into the
     // row's own text – lines under the last row stayed below the screen edge – and is kept.
     val ctx = androidx.compose.ui.platform.LocalContext.current

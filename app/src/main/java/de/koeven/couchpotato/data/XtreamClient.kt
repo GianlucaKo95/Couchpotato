@@ -120,6 +120,41 @@ class XtreamClient(private val cfg: XtreamConfig, private val background: Boolea
         result()
     }
 
+    /** stream_id → epg_channel_id of every live channel that has one (1 request). */
+    suspend fun liveEpgIds(): Map<Long, String> = withContext(Dispatchers.IO) {
+        val out = HashMap<Long, String>()
+        streamArray("get_live_streams", onObject = { r ->
+            var id: Long? = null; var epg: String? = null
+            r.beginObject()
+            while (r.hasNext()) {
+                when (r.nextName()) {
+                    "stream_id" -> id = r.nextLenient()?.toLongOrNull()
+                    "epg_channel_id" -> epg = r.nextLenient()?.trim()?.takeIf { it.isNotEmpty() }
+                    else -> r.skipValue()
+                }
+            }
+            r.endObject()
+            if (id != null && epg != null) out[id] = epg
+        }, result = { Unit })
+        out
+    }
+
+    /** The provider's whole programme guide (xmltv.php, often gzip) handed to [read] as it arrives (1 request). */
+    suspend fun <T> xmltv(read: (java.io.InputStream) -> T): T = withContext(Dispatchers.IO) {
+        gated {
+            val c = open("$base/xmltv.php?username=${Uri.encode(cfg.user)}&password=${Uri.encode(cfg.pass)}")
+            try {
+                val peek = java.io.BufferedInputStream(c.inputStream)
+                peek.mark(2)
+                val gz = peek.read() == 0x1f && peek.read() == 0x8b
+                peek.reset()
+                read(if (gz) java.util.zip.GZIPInputStream(peek) else peek)
+            } finally {
+                c.disconnect()
+            }
+        }
+    }
+
     /**
      * One-off measurement for the roadmap (Settings → "Programmdaten prüfen"): how big the
      * provider's full programme guide (xmltv.php) is, what it covers, and how many channels have
