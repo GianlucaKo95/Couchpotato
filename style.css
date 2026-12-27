@@ -447,3 +447,6 @@ body.kid .backdrop-shade { background: linear-gradient(90deg, rgba(42, 125, 225,
 .show-card .sub { margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .show-card.focused { background: #F2F0EC; color: #111517; box-shadow: 0 0 0 4px #E8B86D; }
 .show-card.focused .sub { color: #111517; }
+
+/* AP-4.2 – Intro überspringen */
+.intro-skip { position: absolute; right: 96px; bottom: 110px; z-index: 30; }
