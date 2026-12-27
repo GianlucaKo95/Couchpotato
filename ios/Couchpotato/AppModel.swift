@@ -1,4 +1,5 @@
 import Combine
+import CryptoKit
 import Foundation
 import SwiftUI
 
@@ -698,6 +699,27 @@ final class AppModel: ObservableObject {
         objectWillChange.send()
     }
 
+    // MARK: providers (AP-4.5) – groundwork for a second provider, same ids as the TVs
+
+    /// First 8 hex digits of SHA-256(server|user), lowercased, without a trailing slash.
+    static func providerId(_ l: XtreamLogin) -> String? {
+        var base = l.server.trimmingCharacters(in: .whitespacesAndNewlines)
+        while base.hasSuffix("/") { base.removeLast() }
+        let user = l.user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !base.isEmpty, !user.isEmpty else { return nil }
+        let d = SHA256.hash(data: Data("\(base.lowercased())|\(user)".utf8))
+        return d.prefix(4).map { String(format: "%02x", $0) }.joined()
+    }
+
+    func registerProvider(_ l: XtreamLogin) {
+        guard let id = Self.providerId(l) else { return }
+        var all = (data.string("couchpotato", "providers")?.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+        if all[id] != nil && data.string("couchpotato", "providerActive") == id { return }
+        if all[id] == nil { all[id] = ["host": URL(string: l.server)?.host ?? l.server, "at": Int64(Date().timeIntervalSince1970 * 1000)] }
+        data.setString("couchpotato", "providers", (try? JSONSerialization.data(withJSONObject: all)).flatMap { String(data: $0, encoding: .utf8) })
+        data.setString("couchpotato", "providerActive", id)
+    }
+
     // MARK: intro (AP-4.2) – same household entry as the TVs ("intro": {seriesId: {from, to, n, ep}}, ms)
 
     struct IntroMark { let from: Double; let to: Double; let n: Int; let ep: String }   // seconds
@@ -887,7 +909,7 @@ final class AppModel: ObservableObject {
             data.setJSON(file, item.key, [
                 "item": item.json, "pos": Int64(position * 1000), "dur": Int64(max(duration, 0) * 1000),
                 "at": Int64(Date().timeIntervalSince1970 * 1000), "upNext": false,
-            ] as [String: Any])
+            ].merging(login.flatMap(Self.providerId).map { ["prov": $0] } ?? [:]) { a, _ in a } as [String: Any])
         }
         syncSoon()
     }
@@ -1015,6 +1037,7 @@ final class AppModel: ObservableObject {
             if changed { await RequestGate.shared.clearBlock() }
             XtreamLogin.save(new)
             login = new
+            registerProvider(new)   // AP-4.5
             if changed && catalog.source == "Anbieter" {
                 await catalogStore.clear()
                 await titles.clear()
