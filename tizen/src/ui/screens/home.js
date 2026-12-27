@@ -5,6 +5,8 @@ import { model } from '../../core/model.js';
 import { MOVIE, SERIES } from '../../core/catalog.js';
 import { row, posterCard, continueCard, newEpisodesCard, channelCard, img, button, emptyState } from '../parts.js';
 import { avatar } from '../app.js';
+import { follows, matching, DEFAULTS } from '../../core/follows.js';
+import { showCard } from './search.js';
 import { player } from '../player.js';
 import { openEntry, resume } from './actions.js';
 
@@ -34,6 +36,7 @@ export class HomeScreen {
       hero ? this.hero(hero) : null,
       row('continue', 'Weiterschauen', conts),
       row('live', model.favorites.length ? 'Lieblingssender' : 'Zuletzt gesehen', live.map((c) => channelCard(c, () => player.playLive(live, c, 'Live TV')))),
+      this.todayLive(),
       row('foryou', 'Für dich', forYou.map((e) => posterCard(e, () => openEntry(e), 'fy-' + e.id))),
       row('mylist', 'Meine Liste', model.myList.map((e) => posterCard(e, () => openEntry(e), 'ml-' + e.id))),
       row('newm', 'Neue Filme', model.newest(MOVIE).map((e) => posterCard(e, () => openEntry(e), 'nm-' + e.id))),
@@ -70,6 +73,13 @@ export class HomeScreen {
       items.push({ t: e.added * 1000, card: newEpisodesCard(e, () => openEntry(e), () => { model.hideContinue({ item: { key } }); app.toast('Aus „Weiterschauen“ entfernt'); }) });
     });
     return items.sort((a, b) => b.t - a.t).slice(0, 40).map((x) => x.card);
+  }
+
+  /** AP-3.5 – "Heute live": what you follow, otherwise the big sports (from the own guide). */
+  todayLive() {
+    const mine = follows.all();
+    const hits = matching(mine.length ? mine : DEFAULTS);
+    return hits.length ? row('todaylive', mine.length ? 'Heute live · was du verfolgst' : 'Heute live · Sport', hits.map((x) => showCard(x, () => app.refresh()))) : null;
   }
 
   /** Start screen of a kids profile (Fire TV "Kinderprofil"): hello, four big buttons, a few rows. */

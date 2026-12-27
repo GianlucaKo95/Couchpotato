@@ -15,6 +15,7 @@ import { SearchScreen } from './ui/screens/search.js';
 import { SettingsScreen } from './ui/screens/settings.js';
 import { ProfilesScreen } from './ui/screens/profiles.js';
 import { reminders } from './core/reminders.js';
+import { followReminders } from './core/follows.js';
 import { guide } from './core/guide.js';
 import { GuideScreen } from './ui/screens/guide.js';
 
@@ -30,6 +31,10 @@ app.init({
   settings: (p) => new SettingsScreen(p),
   profiles: () => new ProfilesScreen(),
 });
+
+// AP-3.5 – what you follow gets reminders after each guide load and every hour
+model.onGuide = followReminders;
+setInterval(followReminders, 36e5);
 
 // AP-3.3 – reminders from the TV-Guide (shared with the Fire TV): a note a minute before, switch at the start
 setInterval(() => reminders.check(

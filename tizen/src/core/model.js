@@ -139,6 +139,7 @@ export class Model {
     try {
       const r = await guide.refresh(this, { manual, force: manual });
       if (r) { this.memo.clear(); this.emit(); }
+      if (this.onGuide) this.onGuide();   // AP-3.5: reminders for what you follow
       return r;
     } catch (e) {
       this.guideError = e.message || String(e);

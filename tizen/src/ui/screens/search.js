@@ -9,11 +9,26 @@ import { player } from '../player.js';
 import { guide } from '../../core/guide.js';
 import { reminders } from '../../core/reminders.js';
 import { hhmm } from '../../core/epg.js';
+import { follows, followReminders } from '../../core/follows.js';
 
 const DAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
 
+/** AP-3.5 – follow the word: "Heute live" and reminders by itself. */
+function followCard(q, refresh) {
+  const on = follows.has(q);
+  return h('button.show-card.focusable', {
+    dataset: { fid: 'sp-follow' },
+    onclick: () => {
+      const now = follows.toggle(q);
+      if (now) followReminders();
+      app.toast(now ? `Du folgst „${q}“ – Erinnerungen kommen von selbst` : `Du folgst „${q}“ nicht mehr`);
+      refresh();
+    },
+  }, h('div.show-title', null, on ? `„${q}“ folgst du` : `„${q}“ folgen`), h('div.sub', null, on ? 'OK: nicht mehr folgen' : 'Heute live + Erinnerungen'));
+}
+
 /** AP-2.7 – a show found in the programme guide: running = watch, later = reminder. */
-function showCard(hit, refresh) {
+export function showCard(hit, refresh) {
   const e = model.catalog.entries.find((x) => x.kind === 'l' && x.itemId === hit.id);
   const c = e ? { id: e.itemId, name: e.name, logo: e.image || null, cat: e.cat || null } : { id: hit.id, name: '', logo: null, cat: null };
   const s = hit.show, now = Date.now(), d = new Date(s.start);
@@ -29,7 +44,7 @@ function showCard(hit, refresh) {
       app.toast(on ? `Erinnerung: ${s.title} · ${when}` : 'Erinnerung gelöscht');
       refresh();
     },
-  }, h('div.show-title', null, (rem ? '⏰ ' : '') + s.title), h('div.sub', null, `${c.name} · ${when}`));
+  }, h('div.show-title', null, (rem ? '⏰ ' : '') + s.title), h('div.sub', null, `${when} · ${c.name}`));
 }
 
 export class SearchScreen {
@@ -53,7 +68,7 @@ export class SearchScreen {
           row('rm', 'Filme', res.m.map((e) => posterCard(e, () => openEntry(e), 'sm-' + e.id))),
           row('rs', 'Serien', res.s.map((e) => posterCard(e, () => openEntry(e), 'ss-' + e.id))),
           row('rl', 'Sender', channels.map((c) => channelCard(c, () => player.playLive(channels, c, 'Suche'), 'sl-' + c.id))),
-          row('rp', `Im Programm (${shows.length}) · OK: ansehen oder erinnern`, shows.map((x) => showCard(x, () => this.update()))),
+          row('rp', `Im Programm (${shows.length}) · OK: ansehen oder erinnern`, shows.length ? [followCard(this.query.trim(), () => this.update())].concat(shows.map((x) => showCard(x, () => this.update()))) : []),
           !res.m.length && !res.s.length && !res.l.length && !shows.length ? h('p.muted.pad', null, 'Nichts gefunden.') : null,
         ] : h('p.muted.pad', null, 'OK drücken und mit der Bildschirmtastatur tippen.')));
   }
