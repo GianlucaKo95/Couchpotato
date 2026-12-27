@@ -105,6 +105,8 @@ struct XtreamClient {
             throw XtreamError.badAnswer("Keine Kontodaten erhalten")
         }
         guard Self.string(ui["auth"]) == "1" else { throw XtreamError.badAnswer("Login abgelehnt – Benutzername/Passwort prüfen") }
+        // AP-4.4 – how many streams at once (two channels need 2)
+        if let n = Self.string(ui["max_connections"]).flatMap(Int.init) { UserDefaults.standard.set(n, forKey: "cp.maxConnections") }
         var line = "Verbunden · Status: \(Self.string(ui["status"]) ?? "unbekannt")"
         if let exp = Self.string(ui["exp_date"]).flatMap(Double.init) {
             line += " · gültig bis " + Date(timeIntervalSince1970: exp).formatted(date: .numeric, time: .omitted)

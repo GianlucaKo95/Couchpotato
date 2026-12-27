@@ -21,6 +21,42 @@ final class LiveSession: ObservableObject {
     private var ticker: Timer?
     private var epgTask: Task<Void, Never>?
 
+    // MARK: AP-4.4 – a second channel in a small window (accounts with 2+ connections)
+
+    @Published private(set) var second: LiveChannel?
+    @Published private(set) var soundOnSecond = false
+    let secondEngine = PlayerEngine()
+
+    func startSecond(_ c: LiveChannel) {
+        guard let model else { return }
+        let known = UserDefaults.standard.integer(forKey: "cp.maxConnections")
+        if known == 1 { model.notice = "Dein Zugang erlaubt nur einen Sender gleichzeitig"; return }
+        Task { @MainActor in
+            if known == 0 {
+                _ = try? await model.client?.checkLogin()   // one request, by hand
+                if UserDefaults.standard.integer(forKey: "cp.maxConnections") < 2 {
+                    model.notice = "Dein Zugang erlaubt nur einen Sender gleichzeitig"; return
+                }
+            }
+            guard let url = model.client?.liveURL(c.id) else { return }
+            second = c
+            secondEngine.open(url)
+            setSound(onSecond: false)
+        }
+    }
+
+    func stopSecond() {
+        secondEngine.stop()
+        second = nil
+        setSound(onSecond: false)
+    }
+
+    func setSound(onSecond: Bool) {
+        soundOnSecond = onSecond && second != nil
+        engine.setMuted(soundOnSecond)
+        secondEngine.setMuted(!soundOnSecond)
+    }
+
     init(model: AppModel, channels: [LiveChannel], index: Int, category: String) {
         self.model = model
         self.channels = channels
@@ -142,6 +178,7 @@ final class LiveSession: ObservableObject {
         ticker?.invalidate()
         ticker = nil
         epgTask?.cancel()
+        if second != nil { secondEngine.stop(); second = nil }
         engine.stop()
         buffer?.stop()
         buffer = nil

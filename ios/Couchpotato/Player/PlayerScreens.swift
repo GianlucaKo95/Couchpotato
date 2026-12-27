@@ -434,6 +434,26 @@ struct LivePlayerScreen: View {
                     if Prefs.swipeToZap, abs(d.translation.width) > abs(d.translation.height) { session.zap(d.translation.width < 0 ? 1 : -1); chrome.poke() }
                 })
             if e.showInfo { StreamInfo(engine: e) }
+            // AP-4.4 – second channel top right: tap = sound there, × = close
+            if let c = session.second {
+                ZStack(alignment: .topTrailing) {
+                    PlayerSurface(engine: session.secondEngine).allowsHitTesting(false)
+                    Color.clear.contentShape(Rectangle()).onTapGesture { session.setSound(onSecond: !session.soundOnSecond) }
+                    HStack(spacing: 6) {
+                        if session.soundOnSecond { Image(systemName: "speaker.wave.2.fill") }
+                        Text(c.name).lineLimit(1)
+                        Button { session.stopSecond() } label: { Image(systemName: "xmark") }
+                    }
+                    .font(.caption.weight(.semibold)).padding(.horizontal, 8).padding(.vertical, 4)
+                    .background(.black.opacity(0.6), in: Capsule()).padding(6)
+                }
+                .frame(width: 220, height: 124)
+                .background(.black)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(session.soundOnSecond ? Theme.accent : .white.opacity(0.3), lineWidth: 2))
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .padding(.top, 70).padding(.trailing, 16)
+            }
             LiveChrome(session: session, engine: e, chrome: chrome, panel: $panel)
                 .opacity(chrome.shown ? 1 : 0)
                 .allowsHitTesting(chrome.shown)
@@ -485,6 +505,11 @@ struct LivePlayerScreen: View {
                         if i == session.index { Image(systemName: "speaker.wave.2.fill").foregroundStyle(Theme.accent) }
                     }
                     .padding(.vertical, 7)
+                }
+                .contextMenu {
+                    if i != session.index && !model.profile.kid {
+                        Button { session.startSecond(c); closePanel() } label: { Label("Als zweiten Sender daneben", systemImage: "rectangle.split.2x1") }
+                    }
                 }
             }
         }
@@ -548,6 +573,11 @@ private struct LiveChrome: View {
                     }
                     Button { model.toggleFavorite(session.current) } label: {
                         Label(model.isFavorite(session.current) ? "Aus Favoriten entfernen" : "Zu Favoriten", systemImage: "star")
+                    }
+                    if session.second != nil {
+                        Button { session.stopSecond() } label: { Label("Zweiten Sender schließen", systemImage: "xmark.rectangle") }
+                    } else if !model.profile.kid {
+                        Button { open(.channels) } label: { Label("Zweiter Sender: in der Senderliste lange drücken", systemImage: "rectangle.split.2x1") }
                     }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold)).frame(width: 44, height: 44).glassEffect(.regular.interactive(), in: Circle()) }
             }

@@ -145,6 +145,9 @@ final class PlayerEngine: NSObject, ObservableObject {
 
     func toggle() { player.isPlaying ? player.pause() : player.play() }
 
+    /// AP-4.4 – only one of two channels has the sound.
+    func setMuted(_ m: Bool) { player.audio?.isMuted = m }
+
     func seek(by seconds: Double) { seek(to: max(0, time + seconds)) }
 
     func seek(to seconds: Double) {
