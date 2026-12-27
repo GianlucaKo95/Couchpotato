@@ -165,3 +165,4 @@ RES=$?
 tail -20 upload-tv.log | tee -a "$REPORT"
 [ $RES -eq 0 ] || { log "!! Apple TV: Upload fehlgeschlagen ($RES)"; exit 39; }
 log "Apple TV hochgeladen: Build ${GITHUB_RUN_NUMBER:-1}"
+[ -n "$GITHUB_OUTPUT" ] && echo "count=2" >> "$GITHUB_OUTPUT"

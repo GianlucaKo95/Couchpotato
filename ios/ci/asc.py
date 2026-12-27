@@ -190,7 +190,7 @@ def status(bundle_identifier):
             settings = json.dumps(a.get("settings"), ensure_ascii=False) if a.get("settings") else ""
             print(f"  {a.get('capabilityType')} {settings}")
 
-def release(ids_json, bundle_identifier, build_number, max_wait=45 * 60):
+def release(ids_json, bundle_identifier, build_number, expected=1, max_wait=45 * 60):
     """Gibt Zertifikat und Profil eines Laufs frei, sobald Apple den Build fertig verarbeitet hat.
     Erst dann – vorher führt ein gelöschtes Zertifikat zu „ITMS-90035: Invalid Signature“. So belegt kein
     Lauf (Couchpotato oder Meeterz) länger als nötig einen der wenigen Verteilungsplätze des Teams."""
@@ -199,10 +199,12 @@ def release(ids_json, bundle_identifier, build_number, max_wait=45 * 60):
     start = time.time()
     state = None
     while app and time.time() - start < max_wait:
+        # iPhone and Apple TV have the same build number – wait for all of them (expected = how many were uploaded)
         builds = api("GET", f"/v1/builds?filter[app]={app[0]['id']}&filter[version]={build_number}&limit=5").get("data", [])
-        state = builds[0]["attributes"].get("processingState") if builds else None
-        print(f"Build {build_number}: {state or 'noch nicht sichtbar'} nach {int(time.time() - start)} s", flush=True)
-        if state in ("VALID", "INVALID", "FAILED"):
+        states = [b["attributes"].get("processingState") for b in builds]
+        print(f"Build {build_number}: {', '.join(map(str, states)) or 'noch nicht sichtbar'} nach {int(time.time() - start)} s", flush=True)
+        state = "VALID" if len(states) >= int(expected) and all(x in ("VALID", "INVALID", "FAILED") for x in states) else None
+        if state:
             break
         time.sleep(60)
     if state not in ("VALID", "INVALID", "FAILED"):
@@ -242,4 +244,4 @@ if __name__ == "__main__":
     elif cmd == "extra": extra(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], *sys.argv[6:8])
     elif cmd == "tvplatform": tvplatform(sys.argv[2], sys.argv[3])
     elif cmd == "cleanup": cleanup(sys.argv[2])
-    elif cmd == "release": release(sys.argv[2], sys.argv[3], sys.argv[4])
+    elif cmd == "release": release(sys.argv[2], sys.argv[3], sys.argv[4], *(sys.argv[5:6]))

@@ -28,6 +28,7 @@ jobs:
     outputs:
       ids: ${{ steps.build.outputs.ids }}
       build: ${{ steps.build.outputs.build }}
+      count: ${{ steps.build.outputs.count }}
     steps:
       - uses: actions/checkout@v4
 
@@ -84,7 +85,8 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
           IDS: ${{ needs.ios.outputs.ids }}
           BUILD: ${{ needs.ios.outputs.build }}
+          COUNT: ${{ needs.ios.outputs.count || '1' }}
         run: |
           printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/key.p8"
           export ASC_KEY_PATH="$RUNNER_TEMP/key.p8"
-          python3 ios/ci/asc.py release "$IDS" de.koeven.couchpotato "$BUILD"
+          python3 ios/ci/asc.py release "$IDS" de.koeven.couchpotato "$BUILD" "$COUNT"
