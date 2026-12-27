@@ -194,11 +194,15 @@ internal class PlayerOverlays(private val a: PlayerActivity, root: FrameLayout) 
         if (a.isLive && !de.koeven.couchpotato.data.Profiles.active(a).kid) {
             val split = a.split
             if (split.active) {
-                add(if (split.soundLeft) "Ton auf Live-TV" else "Ton auf Twitch", D.ic_pl_sound) { split.setSound(!split.soundLeft); refreshMenu() }
-                add("Anderer Twitch-Kanal", D.ic_pl_split) { hideMenu(); split.showPicker() }
+                val left = split.secondItem?.title ?: "Twitch"
+                add(if (split.soundLeft) "Ton auf Live-TV" else "Ton auf $left", D.ic_pl_sound) { split.setSound(!split.soundLeft); refreshMenu() }
+                if (split.secondItem != null) add("Anderer zweiter Sender", D.ic_pl_split) { hideMenu(); split.showChannelPicker() }
+                else add("Anderer Twitch-Kanal", D.ic_pl_split) { hideMenu(); split.showPicker() }
                 add("Splitscreen beenden", D.ic_pl_close) { hideMenu(); split.stop() }
             } else {
                 add("Splitscreen mit Twitch", D.ic_pl_split) { hideMenu(); split.showPicker() }
+                // AP-4.4 – two channels side by side (only accounts with 2+ connections)
+                add("Zweiter Sender daneben", D.ic_pl_split) { hideMenu(); split.withConnections { split.showChannelPicker() } }
             }
             add("Als kleines Fenster weiterlaufen", D.ic_pl_pip) { hideMenu(); a.floatAway() }
         }

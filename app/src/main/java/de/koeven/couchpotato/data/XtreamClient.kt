@@ -222,6 +222,9 @@ class XtreamClient(private val cfg: XtreamConfig, private val background: Boolea
         }
     }
 
+    /** From the last login check (null = unknown). */
+    var maxConnections: Int? = null; private set
+
     /** Checks the login and returns a short status line for the settings screen. */
     suspend fun checkAuth(): String = withContext(Dispatchers.IO) {
         val root = try {
@@ -232,6 +235,8 @@ class XtreamClient(private val cfg: XtreamConfig, private val background: Boolea
         val ui = root.optJSONObject("user_info") ?: throw IOException("Keine Kontodaten erhalten")
         if (ui.optInt("auth", 0) != 1) throw IOException("Login abgelehnt – Benutzername/Passwort prüfen")
         val status = ui.str("status") ?: "unbekannt"
+        // AP-4.4 – how many streams the account allows at once (two channels side by side need 2)
+        maxConnections = ui.str("max_connections")?.toIntOrNull()
         val exp = ui.str("exp_date")?.toLongOrNull()?.let {
             " · gültig bis " + SimpleDateFormat("dd.MM.yyyy", Locale.GERMANY).format(Date(it * 1000))
         } ?: ""
