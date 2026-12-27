@@ -8,3 +8,9 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/couchpotato-sync/deno.json"
 entrypoint = "./functions/couchpotato-sync/index.ts"
+
+[functions.couchpotato-subtitles]
+enabled = true
+verify_jwt = false
+import_map = "./functions/couchpotato-subtitles/deno.json"
+entrypoint = "./functions/couchpotato-subtitles/index.ts"
