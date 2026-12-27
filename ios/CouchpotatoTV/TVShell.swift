@@ -2,6 +2,9 @@ import SwiftUI
 
 enum TVTab: Hashable { case start, live, movies, series, search, settings }
 
+/// Pages pushed over the tabs (besides film/series pages).
+enum TVRoute: Hashable { case guide, profiles }
+
 /// Top bar like on Fire TV: logo, Start · Live-TV · Filme · Serien, profile, search, settings, clock.
 struct TVShell: View {
     @EnvironmentObject private var model: AppModel
@@ -14,7 +17,7 @@ struct TVShell: View {
                 TVTopBar(tab: $tab)
                 Group {
                     switch tab {
-                    case .start: TVHome()
+                    case .start: if model.profile.kid { TVKidsHome() } else { TVHome() }
                     case .live: TVLive()
                     case .movies: TVBrowse(kind: Entry.movie)
                     case .series: TVBrowse(kind: Entry.series)
@@ -26,6 +29,12 @@ struct TVShell: View {
             }
             .background(Theme.background.ignoresSafeArea())
             .navigationDestination(for: Entry.self) { TVDetail(entry: $0) }
+            .navigationDestination(for: TVRoute.self) { r in
+                switch r {
+                case .guide: TVGuide()
+                case .profiles: TVProfileList()
+                }
+            }
             .toolbar(.hidden, for: .navigationBar)
         }
         .onExitCommand {
@@ -61,7 +70,12 @@ struct TVTopBar: View {
             }
             .buttonStyle(TVPlain())
             TVRoundIcon(icon: "magnifyingglass", selected: tab == .search) { tab = .search }
-            TVRoundIcon(icon: "gearshape", selected: tab == .settings) { tab = .settings }
+            TVRoundIcon(icon: "gearshape", selected: tab == .settings) {
+                // in a kids profile only with the parents' PIN
+                if model.profile.kid && ParentPin.isSet {
+                    model.pinRequest = PinRequest(title: "Eltern-PIN für die Einstellungen", setNew: false) { tab = .settings }
+                } else { tab = .settings }
+            }
             TVClock().padding(.leading, 12)
         }
         .padding(.horizontal, TV.pad).padding(.top, 40).padding(.bottom, 10)

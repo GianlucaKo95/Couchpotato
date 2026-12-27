@@ -241,6 +241,11 @@ struct TVVodPlayer: View {
                     TVActionButton(label: "−10 s", icon: "gobackward.10") { jump(-10); showControls() }
                     TVActionButton(label: "+10 s", icon: "goforward.10") { jump(10); showControls() }
                     TVActionButton(label: "Ton & Untertitel", icon: "captions.bubble") { tracks = true }
+                    TVActionButton(label: engine.rate == 1 ? "Tempo 1×" : String(format: "Tempo %g×", engine.rate), icon: "gauge.with.dots.needle.67percent") {
+                        let steps: [Float] = [0.5, 0.75, 1, 1.25, 1.5, 2]
+                        engine.rate = steps[((steps.firstIndex(of: engine.rate) ?? 2) + 1) % steps.count]
+                        showControls()
+                    }
                     if session.next != nil { TVActionButton(label: "Nächste Folge", icon: "forward.end.fill") { session.playNextNow() } }
                 }
                 .focusSection()

@@ -99,6 +99,25 @@ struct XtreamClient {
         }
     }
 
+    /// The whole programme guide (xmltv.php) – one big request, once a day (Apple TV without a TV in the Wi-Fi).
+    func xmltvRaw() async throws -> Data {
+        var c = URLComponents(string: login.base + "/xmltv.php")
+        c?.queryItems = [URLQueryItem(name: "username", value: login.user), URLQueryItem(name: "password", value: login.password)]
+        guard let url = c?.url else { throw XtreamError.badAnswer("Server-Adresse prüfen") }
+        return try await RequestGate.shared.run(background: background) {
+            var req = URLRequest(url: url, timeoutInterval: 120)
+            req.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+            let (d, r) = try await URLSession.shared.data(for: req)
+            let code = (r as? HTTPURLResponse)?.statusCode ?? 0
+            if [401, 403, 404, 429, 509].contains(code) {
+                let until = await RequestGate.shared.blockNow()
+                throw XtreamError.blocked(until: until, code: code)
+            }
+            guard (200..<300).contains(code) else { throw XtreamError.http(code) }
+            return d
+        }
+    }
+
     /// One request: checks the login and returns a short status line.
     func checkLogin() async throws -> String {
         guard let root = try await get(api(nil)) as? [String: Any], let ui = root["user_info"] as? [String: Any] else {

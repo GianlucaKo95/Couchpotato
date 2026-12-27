@@ -15,6 +15,19 @@ struct TVSettings: View {
                 section("Profil") {
                     TVListRow(title: model.profile.name, subtitle: model.profile.kid ? "Kinderprofil" : "Profil", value: "Wechseln",
                               leading: { Avatar(profile: model.profile, size: 56) }) { model.showProfiles = true }
+                    NavigationLink(value: TVRoute.profiles) {
+                        Focused { f in
+                            HStack {
+                                Text("Profile verwalten").font(.system(size: 26, weight: .semibold))
+                                Spacer()
+                                Image(systemName: "chevron.right")
+                            }
+                            .foregroundStyle(f ? Theme.onAccent : Theme.text)
+                            .padding(.horizontal, 24).padding(.vertical, 14)
+                            .background(f ? Theme.accent : Color.clear, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                    }
+                    .buttonStyle(TVPlain())
                 }
                 section("Haushalt") { TVHouseholdRows(household: model.household, join: $join) }
                 section("IPTV") {
@@ -22,8 +35,14 @@ struct TVSettings: View {
                     TVListRow(title: "Mediathek aktualisieren", subtitle: model.loadingCatalog ? "lädt …" : "\(model.catalog.entries.count) Titel und Sender") {
                         Task { await model.refreshCatalog(force: true, background: false) }
                     }
-                    TVListRow(title: "Programm (EPG)", subtitle: "Was läuft, kommt vom Fernseher im WLAN", value: loadEpg ? "an" : "aus") {
+                    TVListRow(title: "Programm (EPG)", subtitle: "Vom Fernseher im WLAN – ohne Fernseher lädt das Apple TV es einmal am Tag selbst", value: loadEpg ? "an" : "aus") {
                         loadEpg.toggle(); Prefs.loadEpg = loadEpg
+                    }
+                    TVListRow(title: "Programm jetzt laden", subtitle: GuideStore.shared.loadedAt.map { "Stand " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "noch keins") {
+                        Task {
+                            await GuideStore.shared.refresh(from: model.orderedTVs.first, force: true)
+                            if model.orderedTVs.isEmpty || GuideStore.shared.error != nil { await TVGuideLoader.refreshIfDue(model, manual: true) }
+                        }
                     }
                 }
                 section("Wiedergabe") {

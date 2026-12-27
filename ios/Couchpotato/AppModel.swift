@@ -680,6 +680,22 @@ final class AppModel: ObservableObject {
         (data.string("couchpotato", "reminders")?.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
     }
 
+    struct Reminder: Hashable { let channel: LiveChannel; let start: Date; let stop: Date; let title: String }
+
+    /// Reminders that haven't ended yet (the Apple TV shows the note and switches, like the Fire TV).
+    var reminders: [Reminder] {
+        let now = Date()
+        return reminderList.compactMap { o in
+            guard let id = (o["ch"] as? NSNumber)?.int64Value, let a = (o["start"] as? NSNumber)?.doubleValue,
+                  let b = (o["stop"] as? NSNumber)?.doubleValue else { return nil }
+            let stop = Date(timeIntervalSince1970: b / 1000)
+            guard stop > now else { return nil }
+            let c = allChannels.first { $0.id == id } ?? LiveChannel(id: id, name: o["name"] as? String ?? "", logo: (o["logo"] as? String).flatMap { $0.isEmpty ? nil : $0 }, cat: o["cat"] as? String)
+            return Reminder(channel: c, start: Date(timeIntervalSince1970: a / 1000), stop: stop, title: o["title"] as? String ?? "")
+        }
+        .sorted { $0.start < $1.start }
+    }
+
     func hasReminder(_ channelId: Int64, _ start: Date) -> Bool {
         let ms = Int64(start.timeIntervalSince1970 * 1000)
         return reminderList.contains { ($0["ch"] as? NSNumber)?.int64Value == channelId && ($0["start"] as? NSNumber)?.int64Value == ms }

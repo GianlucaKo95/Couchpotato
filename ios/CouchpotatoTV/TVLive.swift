@@ -9,6 +9,9 @@ struct TVLive: View {
     @State private var category = "fav"
     @State private var focusedChannel: LiveChannel?
     @State private var playing: Int64?
+    @State private var newListFor: LiveChannel?
+    @State private var renameFor: LiveChannel?
+    @State private var text = ""
 
     private struct Group_: Identifiable { let id: String; let name: String }
 
@@ -52,12 +55,34 @@ struct TVLive: View {
             preview.open(url)
             preview.setMuted(false)
         }
+        .sheet(item: $newListFor) { c in
+            TVTextSheet(title: "Neue Senderliste", prompt: "Name, z. B. Sport", text: $text, action: "Anlegen") {
+                let n = text.trimmingCharacters(in: .whitespaces)
+                if !n.isEmpty { model.toggleChannelList(n, c) }
+            }
+        }
+        .sheet(item: $renameFor) { c in
+            TVTextSheet(title: "Sender umbenennen", prompt: "Leer = Name vom Anbieter", text: $text, action: "Speichern") {
+                model.renameChannel(c.id, text)
+            }
+        }
         .onAppear { if model.favorites.isEmpty && !model.recent.isEmpty { category = "recent" } else if model.favorites.isEmpty, let first = groups.dropFirst(2).first { category = first.id } }
     }
 
     private var categoryColumn: some View {
         ScrollView(.vertical, showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 4) {
+                NavigationLink(value: TVRoute.guide) {
+                    Focused { f in
+                        Label("TV-Guide", systemImage: "list.bullet.rectangle").font(.system(size: 26, weight: .semibold))
+                            .foregroundStyle(f ? Theme.onAccent : Theme.text)
+                            .padding(.horizontal, 22).padding(.vertical, 14)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(f ? Theme.accent : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+                .buttonStyle(TVPlain())
+                .padding(.bottom, 10)
                 ForEach(groups) { g in
                     Button { category = g.id } label: {
                         Focused(onFocus: { category = g.id }) { f in
@@ -113,6 +138,8 @@ struct TVLive: View {
                             let on = l.channels.contains { $0.id == c.id }
                             Button((on ? "Aus „" : "Zu „") + l.name + "“") { model.toggleChannelList(l.name, c) }
                         }
+                        Button("Neue Liste …") { text = ""; newListFor = c }
+                        Button("Umbenennen …") { text = c.name; renameFor = c }
                     }
                 }
             }

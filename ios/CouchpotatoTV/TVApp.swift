@@ -34,12 +34,24 @@ struct CouchpotatoTVApp: App {
 
 struct TVRoot: View {
     @EnvironmentObject private var model: AppModel
+    @StateObject private var reminders = TVReminderWatch()
 
     var body: some View {
-        Group {
-            if model.ready { TVShell() } else { TVWelcome() }
+        ZStack {
+            Group {
+                if model.ready { TVShell() } else { TVWelcome() }
+            }
+            if let r = reminders.note, model.vod == nil, !model.liveFullscreen { TVReminderNote(reminder: r) { reminders.note = nil } }
         }
         .background(Theme.background.ignoresSafeArea())
+        .task {
+            // reminders every 20 s (like the Fire TV); the own guide once a day when no TV hands one over
+            while !Task.isCancelled {
+                reminders.tick(model)
+                if model.ready && model.orderedTVs.isEmpty { await TVGuideLoader.refreshIfDue(model) }
+                try? await Task.sleep(for: .seconds(20))
+            }
+        }
         .fullScreenCover(isPresented: Binding(get: { model.vod != nil }, set: { if !$0 { model.closeVod() } })) {
             if let vod = model.vod { TVVodPlayer(session: vod) }
         }

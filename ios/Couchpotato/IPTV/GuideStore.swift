@@ -14,6 +14,11 @@ final class GuideStore: ObservableObject {
     private var map: [Int64: Int] = [:]
     private var shows: [[Show]] = []
 
+    /// Reads the stored guide again (after the Apple TV wrote its own).
+    func reloadFromDisk() { read() }
+
+    static var fileURL: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("guide.json.gz") }
+
     private var file: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("guide.json.gz") }
 
     init() { read() }
