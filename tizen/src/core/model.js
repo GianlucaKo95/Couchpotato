@@ -3,6 +3,7 @@
 import { local } from './storage.js';
 import { HouseholdData, HouseholdSync } from './household.js';
 import { XtreamClient, loginValid, loginHost, normalizeServer } from './xtream.js';
+import { providerId, registerProvider } from './providers.js';
 import { CatalogStore, buildIndex, search as searchCatalog, MOVIE, SERIES, LIVE } from './catalog.js';
 import { TitleStore } from './titles.js';
 import { EpgStore } from './epg.js';
@@ -210,6 +211,7 @@ export class Model {
     const changed = JSON.stringify(l) !== JSON.stringify(this.login);
     this.login = l;
     if (l) local.set('iptv.login', l); else local.remove('iptv.login');
+    if (l) registerProvider(this.data, l);   // AP-4.5
     if (l && this.demo) { this.demo = false; local.set('demo', false); }
     if (changed) {
       gate.clearBlock();
@@ -611,7 +613,8 @@ export class Model {
       this.data.remove(file, item.key);
       if (next) this.data.setJSON(file, next.key, { item: itemJson(next), pos: 0, dur: 0, at: Date.now(), upNext: true });
     } else {
-      this.data.setJSON(file, item.key, { item: itemJson(item), pos: Math.round(position * 1000), dur: Math.round(Math.max(duration, 0) * 1000), at: Date.now(), upNext: false });
+      const prov = providerId(this.login);   // AP-4.5
+      this.data.setJSON(file, item.key, Object.assign({ item: itemJson(item), pos: Math.round(position * 1000), dur: Math.round(Math.max(duration, 0) * 1000), at: Date.now(), upNext: false }, prov ? { prov } : {}));
     }
     this.syncSoon();
   }
