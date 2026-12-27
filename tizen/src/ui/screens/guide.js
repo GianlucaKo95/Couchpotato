@@ -11,6 +11,7 @@ import { guide } from '../../core/guide.js';
 import { player } from '../player.js';
 import { hhmm } from '../../core/epg.js';
 import { reminders } from '../../core/reminders.js';
+import { lists } from '../../core/lists.js';
 
 const HOUR = 36e5, SLOT = HOUR / 2, WINDOW = 3 * HOUR;
 const ROW_H = 74, ROWS = 8, CH_W = 300, GRID_W = 1920 - 96 * 2 - CH_W;
@@ -28,6 +29,7 @@ export class GuideScreen {
 
   get channels() {
     const favs = model.favorites.filter((c) => guide.has(c.id));
+    if (this.filter.indexOf(lists.PREFIX) === 0) { const l = lists.get(this.filter.slice(lists.PREFIX.length)); return l ? l.channels.filter((c) => guide.has(c.id)) : []; }
     if (this.filter === 'fav' && favs.length) return favs;
     const ids = {};
     favs.forEach((c) => { ids[c.id] = 1; });
@@ -48,7 +50,7 @@ export class GuideScreen {
     el.append(
       h('div.guide-head', { dataset: { row: 'ghead' } },
         h('h1', null, 'TV-Guide'), h('span.muted', null, `${DAYS[d.getDay()]}, ${d.getDate()}.${d.getMonth() + 1}.`),
-        h('div.spacer'), pill('fav', 'Favoriten'), pill('all', 'Alle mit Programm')),
+        h('div.spacer'), pill('fav', 'Favoriten'), lists.all().map((l) => pill(lists.PREFIX + l.name, l.name)), pill('all', 'Alle mit Programm')),
       this.info = h('div.guide-info'),
       chans.length ? (this.grid = h('div.guide-grid.focusable', { dataset: { fid: 'guide-grid' }, tabIndex: -1 })) : h('p.muted.guide-empty', null,
         guide.loadedAt ? 'Keiner deiner Favoriten hat Programm – „Alle mit Programm“ zeigt die Sender, die eins haben.'

@@ -136,6 +136,27 @@ export class GuideStore {
     return i == null ? [] : (this.ch[i] || []).map((s) => ({ start: s[0], stop: s[1], title: s[2] }));
   }
 
+  /**
+   * AP-2.7 – search the whole guide: running now first, then by start time; nothing that is over.
+   * One channel per guide entry (favourites win over HD/SD twins).
+   */
+  search(query, prefer) {
+    const q = String(query || '').trim().toLowerCase();
+    if (q.length < 3) return [];
+    const now = Date.now(), streamOf = {};
+    for (const sid of Object.keys(this.map)) {
+      const gi = this.map[sid], old = streamOf[gi];
+      if (old == null || (prefer && prefer.has(Number(sid)) && !prefer.has(old))) streamOf[gi] = Number(sid);
+    }
+    const hits = [];
+    this.ch.forEach((list, gi) => {
+      const sid = streamOf[gi];
+      if (sid == null) return;
+      for (const s of list) if (s[1] > now && s[2].toLowerCase().indexOf(q) >= 0) hits.push({ id: sid, show: { start: s[0], stop: s[1], title: s[2] } });
+    });
+    return hits.sort((a, b) => ((a.show.start <= now ? 0 : 1) - (b.show.start <= now ? 0 : 1)) || a.show.start - b.show.start).slice(0, 40);
+  }
+
   /** Once a day in the background budget; manual = by hand (no hourly limit). */
   async refresh(model, { manual = false, force = false } = {}) {
     if (this.busy || !model.client) return null;

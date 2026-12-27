@@ -5,6 +5,7 @@ import { gate } from '../core/gate.js';
 import { local } from '../core/storage.js';
 import { app } from './app.js';
 import { askText } from './widgets.js';
+import { lists } from '../core/lists.js';
 
 /** Long OK on [el] opens a menu (actions computed when it opens). */
 export function holdMenu(el, title, actions) {
@@ -22,6 +23,18 @@ export const listAction = (e) => (model.onList(e)
 export const favAction = (c) => (model.isFavorite(c)
   ? ['Aus Favoriten entfernen', () => { model.toggleFavorite(c); app.toast('Aus Favoriten entfernt'); }]
   : ['Zu Favoriten hinzufügen', () => { model.toggleFavorite(c); app.toast('Zu Favoriten hinzugefügt'); }]);
+
+/** AP-2.3 – put a channel into one of your own lists (or a new one). */
+export const channelListAction = (c) => ['Zu einer Liste …', () => {
+  const all = lists.all();
+  app.menu(c.name, all.map((l) => [(l.channels.some((x) => x.id === c.id) ? '✓ ' : '') + l.name, () => {
+    const on = lists.toggle(l.name, c);
+    app.toast(on ? `In „${l.name}“` : `Aus „${l.name}“ entfernt`);
+  }]).concat([['Neue Liste …', async () => {
+    const name = await askText('Neue Senderliste', '', 'z. B. Sport, Nachrichten, Kinder');
+    if (name && name.trim()) { lists.toggle(name.trim(), c); app.toast(`Liste „${name.trim()}“ angelegt`); }
+  }]]));
+}];
 
 /** AP-1.8 – own name for a channel (empty = the provider's name again). */
 export const renameAction = (c) => ['Umbenennen', async () => {
@@ -78,7 +91,7 @@ export function channelCard(c, onclick, fid, now) {
   return holdMenu(h('button.channel.focusable', { dataset: { fid: fid || 'ch-' + c.id }, onclick },
     h('div.logo-tile', null, img(c.logo, 'logo-pic', h('div.ch-name', null, c.name))),
     h('div.caption', null, c.name),
-    now ? h('div.sub', null, now) : null), c.name, () => (model.profile.kid ? [favAction(c)] : [favAction(c), renameAction(c)]));
+    now ? h('div.sub', null, now) : null), c.name, () => (model.profile.kid ? [favAction(c)] : [favAction(c), channelListAction(c), renameAction(c)]));
 }
 
 /** A titled horizontal row. */

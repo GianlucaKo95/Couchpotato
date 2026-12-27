@@ -6,6 +6,31 @@ import { row, posterCard, channelCard } from '../parts.js';
 import { field } from '../widgets.js';
 import { openEntry } from './actions.js';
 import { player } from '../player.js';
+import { guide } from '../../core/guide.js';
+import { reminders } from '../../core/reminders.js';
+import { hhmm } from '../../core/epg.js';
+
+const DAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+/** AP-2.7 – a show found in the programme guide: running = watch, later = reminder. */
+function showCard(hit, refresh) {
+  const e = model.catalog.entries.find((x) => x.kind === 'l' && x.itemId === hit.id);
+  const c = e ? { id: e.itemId, name: e.name, logo: e.image || null, cat: e.cat || null } : { id: hit.id, name: '', logo: null, cat: null };
+  const s = hit.show, now = Date.now(), d = new Date(s.start);
+  const running = s.start <= now;
+  const sameDay = new Date().toDateString() === d.toDateString();
+  const when = running ? 'läuft jetzt' : sameDay ? 'heute ' + hhmm(s.start) : DAYS[d.getDay()] + ' ' + hhmm(s.start);
+  const rem = !running && reminders.has(c.id, s.start);
+  return h('button.show-card.focusable', {
+    dataset: { fid: 'sp-' + hit.id + '-' + s.start },
+    onclick: () => {
+      if (running) { player.playLive([c], c, 'Suche'); return; }
+      const on = reminders.toggle(c, s);
+      app.toast(on ? `Erinnerung: ${s.title} · ${when}` : 'Erinnerung gelöscht');
+      refresh();
+    },
+  }, h('div.show-title', null, (rem ? '⏰ ' : '') + s.title), h('div.sub', null, `${c.name} · ${when}`));
+}
 
 export class SearchScreen {
   constructor() { this.query = ''; this.defaultFid = 'q'; this.live = false; }
@@ -15,6 +40,7 @@ export class SearchScreen {
     el.className = 'screen search';
     const res = this.query.trim().length >= 2 ? model.search(this.query) : null;
     const channels = res ? res.l.map((e) => ({ id: e.itemId, name: e.name, logo: e.image, cat: e.cat })) : [];
+    const shows = this.query.trim().length >= 3 ? guide.search(this.query, new Set(model.favorites.map((c) => c.id))) : [];
     let timer;
     el.append(
       h('div.search-bar', null, field('Suche', this.query, {
@@ -27,7 +53,8 @@ export class SearchScreen {
           row('rm', 'Filme', res.m.map((e) => posterCard(e, () => openEntry(e), 'sm-' + e.id))),
           row('rs', 'Serien', res.s.map((e) => posterCard(e, () => openEntry(e), 'ss-' + e.id))),
           row('rl', 'Sender', channels.map((c) => channelCard(c, () => player.playLive(channels, c, 'Suche'), 'sl-' + c.id))),
-          !res.m.length && !res.s.length && !res.l.length ? h('p.muted.pad', null, 'Nichts gefunden.') : null,
+          row('rp', `Im Programm (${shows.length}) · OK: ansehen oder erinnern`, shows.map((x) => showCard(x, () => this.update()))),
+          !res.m.length && !res.s.length && !res.l.length && !shows.length ? h('p.muted.pad', null, 'Nichts gefunden.') : null,
         ] : h('p.muted.pad', null, 'OK drücken und mit der Bildschirmtastatur tippen.')));
   }
 

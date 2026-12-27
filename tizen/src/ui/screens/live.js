@@ -9,10 +9,11 @@ import { LIVE } from '../../core/catalog.js';
 import { checkLock } from '../kid.js';
 import { engine, PREVIEW_WAYS, previewWay, setPreviewWay } from '../engine.js';
 import { player } from '../player.js';
-import { img, emptyState, holdMenu, favAction, renameAction } from '../parts.js';
+import { img, emptyState, holdMenu, favAction, renameAction, channelListAction } from '../parts.js';
 import { hhmm, isNow, progressOf } from '../../core/epg.js';
 import { local } from '../../core/storage.js';
 import { GuideScreen } from './guide.js';
+import { lists } from '../../core/lists.js';
 
 const PREVIEW = [1160, 190, 700, 394];
 
@@ -30,12 +31,15 @@ export class LiveScreen {
     const list = [];
     if (model.favorites.length) list.push({ id: 'favs', name: 'Favoriten' });
     if (model.recent.length) list.push({ id: 'recent', name: 'Zuletzt gesehen' });
+    // AP-2.3 – own channel lists
+    lists.all().forEach((l) => list.push({ id: lists.PREFIX + l.name, name: '☆ ' + l.name }));
     return list.concat(model.categories(LIVE));
   }
 
   channels(id) {
     if (id === 'favs') return model.favorites;
     if (id === 'recent') return model.recent;
+    if (id && id.indexOf(lists.PREFIX) === 0) { const l = lists.get(id.slice(lists.PREFIX.length)); return l ? l.channels : []; }
     const c = model.categories(LIVE).find((x) => x.id === id);
     return c ? model.channels(c) : [];
   }
@@ -71,7 +75,7 @@ export class LiveScreen {
     h('div.chrow-logo', null, img(c.logo, 'logo-pic', h('div.ch-name.small', null, c.name))),
     h('div.chrow-text', null, h('div.chrow-name', null, c.name, model.isFavorite(c) ? icon('star', 'fav') : null), now ? h('div.chrow-now', null, now.title) : null));
     btn.addEventListener('focused', () => this.focusChannel(c, list));
-    return holdMenu(btn, c.name, () => (model.profile.kid ? [favAction(c)] : [favAction(c), renameAction(c)]));
+    return holdMenu(btn, c.name, () => (model.profile.kid ? [favAction(c)] : [favAction(c), channelListAction(c), renameAction(c)]));
   }
 
   previewPanel() {
