@@ -13,7 +13,8 @@ object HomeRows {
     const val SERIES = "series"
     const val RECOMMENDED = "recommended"
     const val MY_LIST = "mylist"
-    val ALL = listOf(CONTINUE, MY_LIST, LIVE, APPS, RECOMMENDED, MOVIES, SERIES)
+    const val TODAY_LIVE = "todaylive"     // AP-3.5
+    val ALL = listOf(CONTINUE, MY_LIST, LIVE, TODAY_LIVE, APPS, RECOMMENDED, MOVIES, SERIES)
 
     fun label(id: String) = when (id) {
         CONTINUE -> "Weiterschauen"
@@ -23,6 +24,7 @@ object HomeRows {
         SERIES -> "Neue Serien"
         RECOMMENDED -> "Für dich"
         MY_LIST -> "Meine Liste"
+        TODAY_LIVE -> "Heute live"
         else -> id
     }
 }
@@ -114,6 +116,11 @@ class SettingsStore(context: Context) {
         val arr = JSONArray(p.getString("rowOrder", null) ?: "[]")
         val saved = (0 until arr.length()).map { arr.getString(it) }.filter { it in HomeRows.ALL }
         val order = saved.toMutableList()
+        // "Heute live" arrived later: right under the live row
+        if (HomeRows.TODAY_LIVE !in order) {
+            val at = order.indexOf(HomeRows.LIVE).takeIf { it >= 0 }?.plus(1) ?: order.size
+            order.add(at, HomeRows.TODAY_LIVE)
+        }
         // "Für dich" arrived later: put it in front of "Neue Filme" instead of at the very end
         if (HomeRows.RECOMMENDED !in order) {
             val at = order.indexOf(HomeRows.MOVIES).takeIf { it >= 0 } ?: order.size

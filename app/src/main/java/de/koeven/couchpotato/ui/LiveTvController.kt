@@ -27,6 +27,7 @@ class LiveTvController(private val ctx: HomeContext) {
 
     private val guide get() = de.koeven.couchpotato.data.EpgStore.get(ctx.app)
     private var guideJob: Job? = null
+    private var lastFollowCheck = 0L
 
     /**
      * "Jetzt läuft" for the favourites: from the own programme guide (AP-2.1, no request) where it
@@ -37,6 +38,7 @@ class LiveTvController(private val ctx: HomeContext) {
         val cfg = settings.config()
         val favs = settings.favorites()
         refreshGuide(force = false, manual = false)
+        if (force || System.currentTimeMillis() - lastFollowCheck > 3_600_000L) { lastFollowCheck = System.currentTimeMillis(); followReminders() }
         val fromGuide = guide.nowTitles((favs + settings.recentLive()).map { it.id })
         if (fromGuide.isNotEmpty()) ctx.update { it.copy(nowPlaying = it.nowPlaying + fromGuide) }
         if (!cfg.isValid || favs.isEmpty() || epgJob?.isActive == true) return
@@ -80,12 +82,27 @@ class LiveTvController(private val ctx: HomeContext) {
                 "Programm laden fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}"
             }
             val favs = settings.favorites()
+            followReminders()
             ctx.update {
                 it.copy(guideBusy = false, nowPlaying = it.nowPlaying + guide.nowTitles((favs + settings.recentLive()).map { c -> c.id }))
             }
             showGuideStatus(msg)
         }
     }
+
+    /** AP-3.5 – what you follow gets reminders by itself (next 36 hours). */
+    fun followReminders() {
+        val terms = de.koeven.couchpotato.data.Follows.all(ctx.app)
+        if (terms.isEmpty()) return
+        val favIds = settings.favorites().map { it.id }.toSet()
+        val hits = guide.matching(terms, favIds, until = System.currentTimeMillis() + 36 * 3_600_000L)
+        val chans = hits.mapNotNull { h -> vmChannel(h.streamId)?.let { it to h.show } }
+        de.koeven.couchpotato.data.Reminders.addFollowed(ctx.app, chans)
+    }
+
+    private fun vmChannel(id: Long): de.koeven.couchpotato.data.LiveChannel? =
+        ctx.entries?.firstOrNull { it.kind == SearchEntry.KIND_LIVE && it.id == id }
+            ?.let { de.koeven.couchpotato.data.LiveChannel(it.id, it.name, it.image, it.categoryId) }
 
     /** Settings line: what the guide covers – above all, how many favourites have a programme. */
     fun showGuideStatus(error: String? = null) {

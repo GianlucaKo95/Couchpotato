@@ -394,6 +394,20 @@ fun SearchScreen(
                             val day = java.text.SimpleDateFormat("EE HH:mm", java.util.Locale.GERMANY)
                             val now = System.currentTimeMillis()
                             Section("Im Programm (${programme.size}) · OK: ansehen oder erinnern") {
+                                // AP-3.5 – follow the word: "Heute live" and reminders by itself
+                                item(key = "follow") {
+                                    val following = reminderTick >= 0 && de.koeven.couchpotato.data.Follows.follows(context, q)
+                                    TileCard(
+                                        label = if (following) "„$q“ folgst du\nOK: nicht mehr folgen" else "„$q“ folgen\nHeute live + Erinnerungen",
+                                        width = 280.dp,
+                                        onClick = {
+                                            val on = de.koeven.couchpotato.data.Follows.toggle(context, q)
+                                            reminderTick++
+                                            if (on) vm.live.followReminders()
+                                            Notice.show(if (on) "Du folgst „$q“ – Erinnerungen kommen von selbst" else "Du folgst „$q“ nicht mehr")
+                                        },
+                                    )
+                                }
                                 items(programme, key = { "p${it.streamId}@${it.show.start}" }) { h ->
                                     val ch = vm.liveChannel(h.streamId)
                                     val running = h.show.start <= now

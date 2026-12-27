@@ -94,6 +94,30 @@ class EpgStore(context: Context) {
         return hits.sortedWith(compareBy<Hit> { if (it.show.start <= now) 0 else 1 }.thenBy { it.show.start }).take(limit)
     }
 
+    /**
+     * AP-3.5 – "Heute live": shows matching [terms] that run now or start until [until]
+     * (default: end of today), one per title and start time (favourites win), by start.
+     */
+    fun matching(terms: List<String>, prefer: Set<Long> = emptySet(), until: Long = endOfToday(), limit: Int = 30): List<Hit> {
+        if (terms.isEmpty()) return emptyList()
+        val now = System.currentTimeMillis()
+        val best = LinkedHashMap<String, Hit>()
+        for ((sid, gi) in map) {
+            val list = shows.getOrNull(gi) ?: continue
+            for (s in list) {
+                if (s.stop <= now || s.start > until || !Follows.matches(s.title, terms)) continue
+                val k = s.title + "@" + s.start
+                val old = best[k]
+                if (old == null || (sid in prefer && old.streamId !in prefer)) best[k] = Hit(sid, s)
+            }
+        }
+        return best.values.sortedBy { it.show.start }.take(limit)
+    }
+
+    private fun endOfToday(): Long = java.util.Calendar.getInstance().apply {
+        set(java.util.Calendar.HOUR_OF_DAY, 23); set(java.util.Calendar.MINUTE, 59); set(java.util.Calendar.SECOND, 59)
+    }.timeInMillis
+
     /** Every show of a channel (oldest first); empty = no guide. */
     fun showsFor(streamId: Long): List<Show> = map[streamId]?.let { shows.getOrNull(it) } ?: emptyList()
 

@@ -84,6 +84,10 @@ fun HomeScreen(
     val state by vm.state.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val guide = remember { de.koeven.couchpotato.data.EpgStore.get(context) }
+    var reminderTick by remember { mutableStateOf(0) }
+    // a new guide or the next quarter hour: "Heute live" again
+    val guideStamp = guide.loadedAt + state.nowPlaying.size + System.currentTimeMillis() / 900_000L
     val listState = rememberLazyListState()
     val firstFocus = remember { FocusRequester() }
 
@@ -436,6 +440,38 @@ fun HomeScreen(
                                         onClick = onOpenLive,
                                     )
                                 }
+                            }
+                        }
+                    }
+                }
+
+                // AP-3.5 – "Heute live" right under the live row: what you follow, otherwise the big sports
+                HomeRows.TODAY_LIVE -> if (state.configured) {
+                    val follows = de.koeven.couchpotato.data.Follows.all(context)
+                    val today = remember(guideStamp, follows, state.favorites) {
+                        guide.matching(follows.ifEmpty { de.koeven.couchpotato.data.Follows.DEFAULTS }, state.favorites.map { it.id }.toSet())
+                    }
+                    if (today.isNotEmpty()) item(key = HomeRows.TODAY_LIVE) {
+                        val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
+                        Shelf(if (follows.isEmpty()) "Heute live · Sport" else "Heute live · was du verfolgst") {
+                            items(today, key = { "t${it.streamId}@${it.show.start}" }) { h ->
+                                val ch = vm.liveChannel(h.streamId)
+                                val running = h.show.start <= System.currentTimeMillis()
+                                val reminded = reminderTick >= 0 && ch != null && de.koeven.couchpotato.data.Reminders.has(context, ch.id, h.show.start)
+                                TileCard(
+                                    label = (if (reminded) "⏰ " else "") + h.show.title + "\n" + (ch?.name ?: "") + " · " + (if (running) "läuft jetzt" else hm.format(java.util.Date(h.show.start))),
+                                    width = 280.dp,
+                                    onClick = {
+                                        if (ch == null) return@TileCard
+                                        if (running) vm.live.play(context, listOf(ch), 0)
+                                        else {
+                                            val on = de.koeven.couchpotato.data.Reminders.toggle(context, ch, h.show)
+                                            reminderTick++
+                                            Notice.show(if (on) "Erinnerung: ${h.show.title} um ${hm.format(java.util.Date(h.show.start))}" else "Erinnerung gelöscht")
+                                        }
+                                    },
+                                    modifier = Modifier.remembered("t:${h.streamId}@${h.show.start}"),
+                                )
                             }
                         }
                     }

@@ -51,6 +51,24 @@ object Reminders {
         return on
     }
 
+    /**
+     * AP-3.5 – reminders for what you follow (next 36 hours, at most 12 at a time). A reminder you
+     * deleted yourself comes back only if the show moves; that is fine for now.
+     */
+    fun addFollowed(c: Context, hits: List<Pair<LiveChannel, EpgStore.Show>>) {
+        if (hits.isEmpty()) return
+        val now = System.currentTimeMillis()
+        val list = all(c).filter { it.stop > now }.toMutableList()
+        var added = false
+        for ((ch, s) in hits) {
+            if (list.size >= 12) break
+            if (list.any { it.channel.id == ch.id && it.start == s.start } || list.any { it.title == s.title && it.start == s.start }) continue
+            if (s.start <= now) continue
+            list += Item(ch, s.start, s.stop, s.title); added = true
+        }
+        if (added) save(c, list)
+    }
+
     private val noted = HashSet<String>()
     private val switched = HashSet<String>()
 
