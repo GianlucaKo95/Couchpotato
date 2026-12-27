@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
@@ -88,6 +89,10 @@ fun HomeScreen(
     var reminderTick by remember { mutableStateOf(0) }
     // a new guide or the next quarter hour: "Heute live" again
     val guideStamp = guide.loadedAt + state.nowPlaying.size + System.currentTimeMillis() / 900_000L
+    val follows = de.koeven.couchpotato.data.Follows.all(context)
+    val today = remember(guideStamp, follows, state.favorites) {
+        guide.matching(follows.ifEmpty { de.koeven.couchpotato.data.Follows.DEFAULTS }, state.favorites.map { it.id }.toSet())
+    }
     val listState = rememberLazyListState()
     val firstFocus = remember { FocusRequester() }
 
@@ -447,10 +452,6 @@ fun HomeScreen(
 
                 // AP-3.5 – "Heute live" right under the live row: what you follow, otherwise the big sports
                 HomeRows.TODAY_LIVE -> if (state.configured) {
-                    val follows = de.koeven.couchpotato.data.Follows.all(context)
-                    val today = remember(guideStamp, follows, state.favorites) {
-                        guide.matching(follows.ifEmpty { de.koeven.couchpotato.data.Follows.DEFAULTS }, state.favorites.map { it.id }.toSet())
-                    }
                     if (today.isNotEmpty()) item(key = HomeRows.TODAY_LIVE) {
                         val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
                         Shelf(if (follows.isEmpty()) "Heute live · Sport" else "Heute live · was du verfolgst") {
