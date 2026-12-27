@@ -632,6 +632,34 @@ final class AppModel: ObservableObject {
         return c
     }
 
+    // MARK: reminders (AP-3.3) – same household list as the TVs; the TVs show the note and switch
+
+    private var reminderList: [[String: Any]] {
+        (data.string("couchpotato", "reminders")?.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [[String: Any]] } ?? []
+    }
+
+    func hasReminder(_ channelId: Int64, _ start: Date) -> Bool {
+        let ms = Int64(start.timeIntervalSince1970 * 1000)
+        return reminderList.contains { ($0["ch"] as? NSNumber)?.int64Value == channelId && ($0["start"] as? NSNumber)?.int64Value == ms }
+    }
+
+    func toggleReminder(_ c: LiveChannel, _ start: Date, _ stop: Date, _ title: String) {
+        let ms = Int64(start.timeIntervalSince1970 * 1000)
+        let now = Int64(Date().timeIntervalSince1970 * 1000)
+        var list = reminderList.filter { (($0["stop"] as? NSNumber)?.int64Value ?? 0) > now }
+        if let i = list.firstIndex(where: { ($0["ch"] as? NSNumber)?.int64Value == c.id && ($0["start"] as? NSNumber)?.int64Value == ms }) {
+            list.remove(at: i)
+            notice = "Erinnerung gelöscht"
+        } else {
+            list.append(["ch": c.id, "name": c.name, "logo": c.logo ?? "", "cat": c.cat ?? "", "start": ms,
+                         "stop": Int64(stop.timeIntervalSince1970 * 1000), "title": title])
+            notice = "Erinnerung gesetzt – der Fernseher schaltet zum Start um"
+        }
+        let json = (try? JSONSerialization.data(withJSONObject: list)).flatMap { String(data: $0, encoding: .utf8) }
+        data.setString("couchpotato", "reminders", json)
+        objectWillChange.send()
+    }
+
     /// AP-1.9 – a backup file replaces the household data here (and on the TVs at the next sync).
     func restoreBackup(_ snapshot: [String: Any]) {
         data.replace(with: snapshot)

@@ -41,7 +41,12 @@ struct LiveView: View {
             content
                 .navigationTitle("Live TV")
                 .navigationBarTitleDisplayMode(vertical == .compact ? .inline : .large)
-                .toolbar { ToolbarItem(placement: .topBarTrailing) { TopButtons() } }
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        NavigationLink { GuideView() } label: { Label("TV-Guide", systemImage: "calendar") }
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { TopButtons() }
+                }
                 // AP-1.8 – own name for a channel, shared in the household
                 .alert("Sender umbenennen", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
                     TextField("Name", text: $newName)

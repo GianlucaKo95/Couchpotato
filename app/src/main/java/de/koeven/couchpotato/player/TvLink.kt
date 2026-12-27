@@ -173,6 +173,8 @@ object TvLink {
             method == "GET" && req.path == "/series" -> series(out, req.query["id"]?.toLongOrNull() ?: 0L)
             method == "GET" && req.path == "/movie" -> file(out, File(app.filesDir, "vodinfo/${req.query["id"]?.toLongOrNull() ?: 0L}.json"), "application/json")
             method == "GET" && req.path == "/epg" -> epg(out, req.query["id"]?.toLongOrNull() ?: 0L)
+            // AP-2.4 – the own programme guide (matched, gzip), so the iPhone needs no request of its own
+            method == "GET" && req.path == "/guide" -> file(out, File(app.filesDir, "epg.json.gz"), "application/gzip")
             method == "GET" && req.path == "/state" -> json(out, state())
             method == "POST" && req.path == "/play" -> json(out, play(JSONObject(String(req.body, Charsets.UTF_8))))
             method == "POST" && req.path == "/key" -> json(out, key(JSONObject(String(req.body, Charsets.UTF_8)).optString("k")))
