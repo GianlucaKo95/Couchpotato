@@ -632,6 +632,44 @@ final class AppModel: ObservableObject {
         return c
     }
 
+    // MARK: own channel lists (AP-2.3) – same household entry as the TVs
+
+    static let listPrefix = "list:"
+    struct ChannelList { let name: String; let channels: [LiveChannel] }
+
+    var channelLists: [ChannelList] {
+        guard let raw = data.string("couchpotato", "channelLists" + profile.suffix)?.data(using: .utf8),
+              let arr = try? JSONSerialization.jsonObject(with: raw) as? [[String: Any]] else { return [] }
+        return arr.map { o in
+            ChannelList(name: o["name"] as? String ?? "", channels: (o["ch"] as? [[String: Any]] ?? []).compactMap { c in
+                guard let id = (c["id"] as? NSNumber)?.int64Value else { return nil }
+                return LiveChannel(id: id, name: channelNames[id] ?? (c["name"] as? String ?? ""), logo: (c["logo"] as? String).flatMap { $0.isEmpty ? nil : $0 }, cat: (c["cat"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+            })
+        }
+    }
+
+    func channelList(_ name: String) -> ChannelList? { channelLists.first { $0.name == name } }
+
+    /// Adds or removes; a new name makes a new list.
+    func toggleChannelList(_ name: String, _ c: LiveChannel) {
+        var lists = channelLists
+        if let i = lists.firstIndex(where: { $0.name == name }) {
+            let l = lists[i]
+            let inIt = l.channels.contains { $0.id == c.id }
+            lists[i] = ChannelList(name: l.name, channels: inIt ? l.channels.filter { $0.id != c.id } : l.channels + [c])
+            notice = inIt ? "Aus „\(name)“ entfernt" : "In „\(name)“"
+        } else {
+            lists.append(ChannelList(name: String(name.trimmingCharacters(in: .whitespaces).prefix(30)), channels: [c]))
+            notice = "Liste „\(name)“ angelegt"
+        }
+        let arr: [[String: Any]] = lists.map { l in
+            ["name": l.name, "ch": l.channels.map { ["id": $0.id, "name": $0.name, "logo": $0.logo ?? "", "cat": $0.cat ?? ""] }]
+        }
+        let json = (try? JSONSerialization.data(withJSONObject: arr)).flatMap { String(data: $0, encoding: .utf8) }
+        data.setString("couchpotato", "channelLists" + profile.suffix, json)
+        objectWillChange.send()
+    }
+
     // MARK: reminders (AP-3.3) – same household list as the TVs; the TVs show the note and switch
 
     private var reminderList: [[String: Any]] {

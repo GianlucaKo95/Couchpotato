@@ -9,6 +9,9 @@ struct LiveView: View {
     @State private var categoryId: String?
     @State private var renaming: LiveChannel?
     @State private var newName = ""
+    @State private var listFor: LiveChannel?
+    @State private var listName = ""
+    @ObservedObject private var guide = GuideStore.shared
 
     private static let favs = LiveCategory(id: "_favs", name: "Favoriten")
     private static let recentCat = LiveCategory(id: "_recent", name: "Zuletzt gesehen")
@@ -17,6 +20,8 @@ struct LiveView: View {
         var list: [LiveCategory] = []
         if !model.favorites.isEmpty { list.append(Self.favs) }
         if !model.recent.isEmpty { list.append(Self.recentCat) }
+        // AP-2.3 – own channel lists
+        list += model.channelLists.map { LiveCategory(id: AppModel.listPrefix + $0.name, name: "☆ " + $0.name) }
         return list + model.categories(Entry.live)
     }
 
@@ -32,6 +37,7 @@ struct LiveView: View {
         switch c.id {
         case Self.favs.id: return model.favorites
         case Self.recentCat.id: return model.recent
+        case let id where id.hasPrefix(AppModel.listPrefix): return model.channelList(String(id.dropFirst(AppModel.listPrefix.count)))?.channels ?? []
         default: return model.channels(in: c)
         }
     }
@@ -58,6 +64,12 @@ struct LiveView: View {
                 } message: {
                     Text("Der neue Name gilt auf allen Geräten im Haushalt.")
                 }
+                .task { await GuideStore.shared.refresh(from: model.orderedTVs.first) }
+                .alert("Neue Senderliste", isPresented: Binding(get: { listFor != nil }, set: { if !$0 { listFor = nil } })) {
+                    TextField("z. B. Sport, Nachrichten", text: $listName)
+                    Button("Anlegen") { if let c = listFor, !listName.trimmingCharacters(in: .whitespaces).isEmpty { model.toggleChannelList(listName, c) }; listFor = nil }
+                    Button("Abbrechen", role: .cancel) { listFor = nil }
+                }
         }
     }
 
@@ -81,6 +93,36 @@ struct LiveView: View {
             }
         }
         .background(Theme.background)
+    }
+
+    // MARK: programme search (AP-2.7)
+
+    private var programme: [GuideStore.Hit] {
+        query.count >= 3 ? guide.search(query, prefer: Set(model.favorites.map(\.id))) : []
+    }
+
+    private func programmeRow(_ h: GuideStore.Hit) -> some View {
+        let c = model.allChannels.first { $0.id == h.channelId }
+        let running = h.show.start <= Date()
+        let when = running ? "läuft jetzt"
+            : Calendar.current.isDateInToday(h.show.start) ? "heute \(h.show.start.formatted(date: .omitted, time: .shortened))"
+            : h.show.start.formatted(.dateTime.weekday(.abbreviated).hour().minute())
+        let reminded = c.map { model.hasReminder($0.id, h.show.start) } ?? false
+        return Button {
+            guard let c else { return }
+            if running { model.startLive([c], at: c, category: "Suche", fullscreen: true) }
+            else { model.toggleReminder(c, h.show.start, h.show.stop, h.show.title) }
+        } label: {
+            VStack(alignment: .leading, spacing: 3) {
+                Text((reminded ? "⏰ " : "") + h.show.title).font(.body.weight(.semibold)).lineLimit(1)
+                Text("\(c?.name ?? "") · \(when)").font(.subheadline).foregroundStyle(Theme.muted).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 12).padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Theme.text)
     }
 
     // MARK: list
@@ -118,8 +160,13 @@ struct LiveView: View {
                         ForEach(Array(list.enumerated()), id: \.element.id) { i, c in
                             row(c, number: i + 1, in: list).id(c.id)
                         }
-                        if list.isEmpty {
+                        if list.isEmpty && programme.isEmpty {
                             Text(query.isEmpty ? "Keine Sender in dieser Kategorie" : "Kein Sender gefunden").foregroundStyle(Theme.muted).padding(30)
+                        }
+                        // AP-2.7 – the own programme guide: "Tatort", "Bundesliga" …
+                        if !programme.isEmpty {
+                            Text("Im Programm").font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14).padding(.horizontal, 4)
+                            ForEach(programme, id: \.self) { h in programmeRow(h) }
                         }
                     }
                     .padding(.bottom, 20)
@@ -152,6 +199,14 @@ struct LiveView: View {
         .contextMenu {
             FavoriteButton(channel: c)
             if !model.profile.kid {
+                Menu {
+                    ForEach(model.channelLists, id: \.name) { l in
+                        Button { model.toggleChannelList(l.name, c) } label: {
+                            if l.channels.contains(where: { $0.id == c.id }) { Label(l.name, systemImage: "checkmark") } else { Text(l.name) }
+                        }
+                    }
+                    Button { listName = ""; listFor = c } label: { Label("Neue Liste …", systemImage: "plus") }
+                } label: { Label("Zu einer Liste", systemImage: "list.star") }
                 Button { newName = c.name; renaming = c } label: { Label("Umbenennen", systemImage: "pencil") }
             }
             TVMenuItems(body: model.tvBody(channel: c))

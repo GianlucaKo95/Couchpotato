@@ -4,7 +4,9 @@ import SwiftUI
 /// the same Wi-Fi (the TV's own matched guide, `/guide`), so the iPhone asks the provider nothing.
 @MainActor
 final class GuideStore: ObservableObject {
+    static let shared = GuideStore()
     struct Show: Hashable { let start: Date; let stop: Date; let title: String }
+    struct Hit: Hashable { let channelId: Int64; let show: Show }
 
     @Published private(set) var loadedAt: Date?
     @Published private(set) var loading = false
@@ -18,6 +20,27 @@ final class GuideStore: ObservableObject {
 
     func shows(for id: Int64) -> [Show] { map[id].flatMap { shows.indices.contains($0) ? shows[$0] : nil } ?? [] }
     func has(_ id: Int64) -> Bool { map[id] != nil }
+
+    /// AP-2.7 – the whole guide: running now first, then by start; one channel per guide entry.
+    func search(_ query: String, prefer: Set<Int64>) -> [Hit] {
+        let q = query.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 3 else { return [] }
+        let now = Date()
+        var streamOf: [Int: Int64] = [:]
+        for (sid, gi) in map {
+            if let old = streamOf[gi], !(prefer.contains(sid) && !prefer.contains(old)) { continue }
+            streamOf[gi] = sid
+        }
+        var hits: [Hit] = []
+        for (gi, list) in shows.enumerated() {
+            guard let sid = streamOf[gi] else { continue }
+            for s in list where s.stop > now && s.title.localizedCaseInsensitiveContains(q) { hits.append(Hit(channelId: sid, show: s)) }
+        }
+        return Array(hits.sorted { a, b in
+            let ra = a.show.start <= now, rb = b.show.start <= now
+            return ra != rb ? ra : a.show.start < b.show.start
+        }.prefix(40))
+    }
 
     /// From the first TV in the Wi-Fi; at most every 3 hours unless forced.
     func refresh(from tv: TvDevice?, force: Bool = false) async {
@@ -53,7 +76,7 @@ final class GuideStore: ObservableObject {
 
 struct GuideView: View {
     @EnvironmentObject private var model: AppModel
-    @StateObject private var store = GuideStore()
+    @ObservedObject private var store = GuideStore.shared
     @State private var filter = "fav"
     @State private var tick = 0
 
@@ -64,6 +87,8 @@ struct GuideView: View {
     private var channels: [LiveChannel] {
         let favs = model.favorites.filter { store.has($0.id) }
         switch filter {
+        case let f where f.hasPrefix(AppModel.listPrefix):
+            return model.channelList(String(f.dropFirst(AppModel.listPrefix.count)))?.channels.filter { store.has($0.id) } ?? []
         case "all":
             let ids = Set(favs.map(\.id))
             return favs + model.catalog.entries.filter { $0.kind == Entry.live && store.has($0.itemId) && !ids.contains($0.itemId) }
@@ -79,7 +104,8 @@ struct GuideView: View {
         VStack(spacing: 0) {
             Picker("", selection: $filter) {
                 Text("Favoriten").tag("fav")
-                Text("Alle mit Programm").tag("all")
+                ForEach(model.channelLists, id: \.name) { l in Text(l.name).tag(AppModel.listPrefix + l.name) }
+                Text("Alle").tag("all")
             }
             .pickerStyle(.segmented).padding(.horizontal).padding(.bottom, 8)
             if channels.isEmpty {
