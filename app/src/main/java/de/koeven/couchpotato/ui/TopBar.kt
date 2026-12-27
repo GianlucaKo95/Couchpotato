@@ -43,6 +43,7 @@ class NavActions(
     val search: () -> Unit,
     val settings: () -> Unit,
     val profiles: () -> Unit = {},
+    val guide: () -> Unit = {},
 )
 
 val LocalNav = staticCompositionLocalOf<NavActions?> { null }

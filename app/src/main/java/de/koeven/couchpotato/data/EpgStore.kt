@@ -71,6 +71,9 @@ class EpgStore(context: Context) {
 
     fun hasGuide(streamId: Long): Boolean = map.containsKey(streamId)
 
+    /** Every show of a channel (oldest first); empty = no guide. */
+    fun showsFor(streamId: Long): List<Show> = map[streamId]?.let { shows.getOrNull(it) } ?: emptyList()
+
     /** "Jetzt läuft" titles for the given channels, from the stored guide. */
     fun nowTitles(ids: Collection<Long>): Map<Long, String> {
         val now = System.currentTimeMillis()

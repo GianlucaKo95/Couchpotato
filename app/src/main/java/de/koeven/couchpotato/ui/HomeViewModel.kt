@@ -46,12 +46,36 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
     /** Section the settings should open with (e.g. "profiles" from "Profile verwalten"). */
     var settingsSection: String? = null
 
+    /** Live channels the own programme guide knows (AP-2.4: "Alle mit Programm"), catalogue order. */
+    fun liveChannelsWithGuide(): List<de.koeven.couchpotato.data.LiveChannel> {
+        val g = de.koeven.couchpotato.data.EpgStore.get(getApplication())
+        return ctx.entries.orEmpty().asSequence()
+            .filter { it.kind == SearchEntry.KIND_LIVE && g.hasGuide(it.id) }
+            .map { de.koeven.couchpotato.data.LiveChannel(it.id, it.name, it.image, it.categoryId) }
+            .distinctBy { it.id }.toList()
+    }
+
     init {
         XtreamClient.init(app)
         ctx.refreshLocal = { refreshLocal() }
         search.ensureIndex = { catalog.ensureIndex(force = false) }
         titles.onListChanged = { catalog.recomputeRecommendations() }
         live.restoreEpg()
+        // AP-3.3 – reminders from the TV-Guide: a note a minute before, switch at the start
+        viewModelScope.launch {
+            while (true) {
+                de.koeven.couchpotato.data.Reminders.check(
+                    app,
+                    onNote = { r ->
+                        val text = "In 1 Minute: ${r.title} auf ${r.channel.name}"
+                        if (de.koeven.couchpotato.data.Reminders.Foreground.inFront) Notice.show(text, long = true)
+                        else android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
+                    },
+                    onSwitch = { r -> live.play(app, listOf(r.channel), 0) },
+                )
+                kotlinx.coroutines.delay(20_000)
+            }
+        }
         profiles.init()
         val hidden = ctx.hidden()
         ctx.update { it.copy(hiddenCategories = hidden) }

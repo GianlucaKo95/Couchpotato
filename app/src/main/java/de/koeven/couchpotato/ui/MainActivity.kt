@@ -27,6 +27,7 @@ private sealed interface Screen {
     data object Settings : Screen
     data object Search : Screen
     data class Browse(val kind: Char) : Screen
+    data object Guide : Screen
     data class Series(val id: Long, val name: String) : Screen
     data class Movie(val id: Long, val name: String) : Screen
 }
@@ -191,6 +192,7 @@ private fun CouchpotatoApp(vm: HomeViewModel, homeTick: Int) {
                 guarded { if (stack.lastOrNull() != Screen.Settings) stack = stack + Screen.Settings }
             },
             profiles = { vm.profiles.showPicker() },
+            guide = { if (stack.lastOrNull() != Screen.Guide) stack = stack + Screen.Guide },
         )
     }
 
@@ -290,6 +292,7 @@ private fun CouchpotatoApp(vm: HomeViewModel, homeTick: Int) {
                 onClose = back,
             )
             Screen.Settings -> SettingsScreen(vm = vm, onDone = back)
+            Screen.Guide -> GuideScreen(vm = vm)
             is Screen.Series -> key(s.id) { SeriesScreen(vm = vm, seriesId = s.id, name = s.name) }
             is Screen.Movie -> key(s.id) {
                 MovieScreen(vm = vm, movieId = s.id, name = s.name, onOpenMovie = { id, name -> go(Screen.Movie(id, name)) })

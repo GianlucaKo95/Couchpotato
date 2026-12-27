@@ -436,6 +436,11 @@ fun BrowseScreen(
                             modifier = Modifier.padding(bottom = 3.dp),
                         )
                     }
+                    if (kind == SearchEntry.KIND_LIVE && !kidMode) {
+                        Spacer(Modifier.weight(1f))
+                        val nav = LocalNav.current
+                        TabPill("TV-Guide", selected = false) { nav?.guide?.invoke() }
+                    }
                     if (kind != SearchEntry.KIND_LIVE) {
                         Spacer(Modifier.weight(1f))
                         // OK switches the order: newest → A–Z → best rating
