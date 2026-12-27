@@ -158,6 +158,10 @@ final class VodSession: ObservableObject {
     /// after 3 episodes in a row without touching the screen "Schaust du noch?" instead.
     @Published private(set) var upNextIn: Int?
     @Published private(set) var stillWatching = false
+    /// AP-4.2 – "Intro überspringen": where it jumps to while shown.
+    @Published private(set) var introTarget: Double?
+    private var introFor: String?
+    private var introHideAt = Date.distantPast
     private var upNextFor: String?
     private var autoInARow = 0
     private var ticker: Timer?
@@ -175,7 +179,7 @@ final class VodSession: ObservableObject {
             Task { @MainActor in self?.save() }
         }
         ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.upNextTick() }
+            Task { @MainActor in self?.upNextTick(); self?.introTick() }
         }
     }
 
@@ -192,6 +196,34 @@ final class VodSession: ObservableObject {
         }
         guard !stillWatching, let s = upNextIn else { return }
         if s <= 1 { autoInARow += 1; upNextIn = nil; playNext() } else { upNextIn = s - 1 }
+    }
+
+    /// During a learned intro, otherwise 10 s near the start (jump +85 s).
+    private func introTick() {
+        guard item.kind == "episode", let sid = item.seriesId, engine.length > 60, upNextIn == nil else { introTarget = nil; return }
+        let pos = engine.time, mark = model?.learnedIntro(sid)
+        let from = mark.map { max(0, $0.from - 2) } ?? 15, to = mark?.to ?? 25
+        let inWindow = pos >= from && pos < max(to - 3, from + 1)
+        let win = "\(item.key):\(from)"
+        if inWindow && introFor != win {
+            introFor = win
+            introTarget = mark?.to ?? pos + 85
+            introHideAt = Date().addingTimeInterval(mark != nil ? max(to - pos, 1) : 10)
+        } else if introTarget != nil && (!inWindow || Date() > introHideAt) {
+            introTarget = nil
+        }
+    }
+
+    func skipIntro() {
+        guard let t = introTarget else { return }
+        introTarget = nil
+        engine.seek(to: t)
+    }
+
+    /// The user jumped on the timeline – teaches where the intro ends.
+    func userSeek(from: Double, to: Double) {
+        guard item.kind == "episode", let sid = item.seriesId else { return }
+        model?.observeIntro(sid, episode: item.key, from: from, to: to)
     }
 
     /// Somebody touched the screen: no "Schaust du noch?" for a while.

@@ -283,6 +283,15 @@ struct VodPlayerScreen: View {
             if panel == .tracks { TracksPanel(engine: e) { withAnimation { panel = nil }; chrome.hold = false; chrome.poke() } }
             if panel == .fit { FitPanel(engine: e) { withAnimation { panel = nil }; chrome.hold = false; chrome.poke() } }
             if let s = session.upNextIn, let n = session.next { UpNextCard(session: session, next: n, seconds: s) }
+            // AP-4.2 – like Netflix, bottom right
+            if session.introTarget != nil && !chrome.shown {
+                Button { session.skipIntro() } label: {
+                    Text("Intro überspringen").font(.headline).padding(.horizontal, 18).padding(.vertical, 12)
+                }
+                .buttonStyle(.plain).foregroundStyle(.black).background(.white, in: Capsule())
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                .padding(.trailing, 28).padding(.bottom, 36)
+            }
         }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
@@ -350,7 +359,7 @@ private struct VodChrome: View {
             if engine.length > 0 {
                 Scrubber(value: engine.time / engine.length,
                          onScrub: { f in scrub = f * engine.length; chrome.hold = true; chrome.poke() },
-                         onCommit: { f in engine.seek(to: f * engine.length); scrub = nil; chrome.hold = false; chrome.poke() })
+                         onCommit: { f in session.userSeek(from: engine.time, to: f * engine.length); engine.seek(to: f * engine.length); scrub = nil; chrome.hold = false; chrome.poke() })
                 HStack {
                     Text(clock(scrub ?? engine.time))
                     Spacer()

@@ -698,6 +698,40 @@ final class AppModel: ObservableObject {
         objectWillChange.send()
     }
 
+    // MARK: intro (AP-4.2) – same household entry as the TVs ("intro": {seriesId: {from, to, n, ep}}, ms)
+
+    struct IntroMark { let from: Double; let to: Double; let n: Int; let ep: String }   // seconds
+
+    private var introAll: [String: [String: Any]] {
+        (data.string("couchpotato", "intro")?.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: [String: Any]] } ?? [:]
+    }
+
+    func introMark(_ seriesId: Int64) -> IntroMark? {
+        guard let m = introAll[String(seriesId)] else { return nil }
+        func num(_ k: String) -> Double { (m[k] as? NSNumber)?.doubleValue ?? 0 }
+        return IntroMark(from: num("from") / 1000, to: num("to") / 1000, n: Int(num("n")), ep: m["ep"] as? String ?? "")
+    }
+
+    func learnedIntro(_ seriesId: Int64) -> IntroMark? { introMark(seriesId).flatMap { $0.n >= 2 && $0.to > $0.from ? $0 : nil } }
+
+    /// A jump of 20 s – 4 min in the first 10 minutes; the same in two episodes = the intro.
+    func observeIntro(_ seriesId: Int64, episode: String, from: Double, to: Double) {
+        let jump = to - from
+        guard from <= 600, jump >= 20, jump <= 240 else { return }
+        let old = introMark(seriesId)
+        var m: IntroMark
+        if let old {
+            if old.ep == episode { m = IntroMark(from: from, to: to, n: old.n, ep: episode) }
+            else if abs(old.from - from) <= 20 && abs(old.to - to) <= 20 { m = IntroMark(from: (old.from + from) / 2, to: (old.to + to) / 2, n: old.n + 1, ep: episode) }
+            else if old.n >= 3 { m = old }
+            else { m = IntroMark(from: from, to: to, n: 1, ep: episode) }
+        } else { m = IntroMark(from: from, to: to, n: 1, ep: episode) }
+        var all = introAll
+        all[String(seriesId)] = ["from": Int64(m.from * 1000), "to": Int64(m.to * 1000), "n": m.n, "ep": m.ep]
+        let json = (try? JSONSerialization.data(withJSONObject: all)).flatMap { String(data: $0, encoding: .utf8) }
+        data.setString("couchpotato", "intro", json)
+    }
+
     // MARK: follow (AP-3.5) – words you follow, same household entry as the TVs ("follow" + profile)
 
     static let followDefaults = ["Bundesliga", "Champions League", "Europa League", "DFB-Pokal", "Länderspiel", "Formel 1", "Handball", "Darts", "Boxen", "NFL"]
