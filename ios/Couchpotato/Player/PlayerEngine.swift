@@ -72,7 +72,9 @@ final class PlayerEngine: NSObject, ObservableObject {
     private var startAt: Double = 0
     private(set) weak var container: UIView?
     private var videoViews: [UIView] = []
+    #if os(iOS)
     private var pip: VLCPictureInPictureWindowControlling?
+    #endif
 
     override init() {
         super.init()
@@ -118,7 +120,9 @@ final class PlayerEngine: NSObject, ObservableObject {
         if let l = player.media?.length.value?.int64Value, l > 0 { length = Double(l) / 1000 }
         let wasPlaying = playing
         playing = player.isPlaying
+        #if os(iOS)
         if wasPlaying != playing { pip?.invalidatePlaybackState() }
+        #endif
         switch player.state {
         case .opening: buffering = true
         case .playing:
@@ -249,22 +253,30 @@ final class PlayerEngine: NSObject, ObservableObject {
 
     // MARK: picture in picture
 
+    #if os(iOS)
     var pipPossible: Bool { pip != nil }
 
     func togglePictureInPicture() {
         if pipActive { pip?.stopPictureInPicture() } else { pip?.startPictureInPicture() }
     }
+    #else
+    var pipPossible: Bool { false }
+    func togglePictureInPicture() {}
+    #endif
 
     func stop() {
         timer?.invalidate()
         timer = nil
+        #if os(iOS)
         if pipActive { pip?.stopPictureInPicture() }
+        #endif
         player.stop()
         onEnd = nil
     }
 }
 
 // VLC hands us its video view through these; the PiP window controls playback through them.
+#if os(iOS)
 extension PlayerEngine: VLCDrawable, VLCPictureInPictureDrawable, VLCPictureInPictureMediaControlling {
     nonisolated func addSubview(_ view: UIView) {
         onMain {
@@ -313,6 +325,26 @@ extension PlayerEngine: VLCDrawable, VLCPictureInPictureDrawable, VLCPictureInPi
     nonisolated func isMediaSeekable() -> Bool { onMain { player.isSeekable && length > 0 } }
     nonisolated func isMediaPlaying() -> Bool { onMain { player.isPlaying } }
 }
+#else
+// Apple TV: no picture in picture, VLC only needs the drawable.
+extension PlayerEngine: VLCDrawable {
+    nonisolated func addSubview(_ view: UIView) {
+        onMain {
+            videoViews.append(view)
+            view.isUserInteractionEnabled = false
+            if let container {
+                view.frame = container.bounds
+                view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+                container.addSubview(view)
+            }
+        }
+    }
+
+    nonisolated func bounds() -> CGRect {
+        onMain { container?.bounds ?? UIScreen.main.bounds }
+    }
+}
+#endif
 
 /// VLC and the PiP window may call in from other threads; UIKit and our state live on the main thread.
 private func onMain<T>(_ work: @MainActor () -> T) -> T {

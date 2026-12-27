@@ -2,7 +2,9 @@ import Combine
 import CryptoKit
 import Foundation
 import SwiftUI
+#if os(iOS)
 import WidgetKit
+#endif
 
 struct Profile: Identifiable, Hashable {
     var id: String
@@ -847,8 +849,10 @@ final class AppModel: ObservableObject {
         }
         guard items != widgetShared else { return }
         widgetShared = items
+        #if os(iOS)
         ContinueShare.write(items)
         WidgetCenter.shared.reloadAllTimelines()
+        #endif
     }
 
     /// couchpotato://continue/<key> from the widget.

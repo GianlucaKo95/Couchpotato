@@ -1,0 +1,54 @@
+import SwiftUI
+
+/// Filme / Serien like on Fire TV: categories on the left, the covers of the chosen one on the right.
+struct TVBrowse: View {
+    @EnvironmentObject private var model: AppModel
+    let kind: Character
+    @State private var category: String?
+
+    private let columns = [GridItem(.adaptive(minimum: TV.poster.width, maximum: TV.poster.width), spacing: TV.gap, alignment: .top)]
+
+    var body: some View {
+        let cats = model.categories(kind)
+        HStack(alignment: .top, spacing: 30) {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVStack(alignment: .leading, spacing: 4) {
+                    ForEach(cats) { c in
+                        Button { category = c.id } label: {
+                            Focused(onFocus: { category = c.id }) { f in
+                                Text(c.name).font(.system(size: 26, weight: category == c.id ? .semibold : .regular)).lineLimit(1)
+                                    .foregroundStyle(f ? Theme.onAccent : category == c.id ? Theme.text : Theme.muted)
+                                    .padding(.horizontal, 22).padding(.vertical, 14)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .background(f ? Theme.accent : category == c.id ? Color.white.opacity(0.08) : .clear, in: RoundedRectangle(cornerRadius: 12))
+                            }
+                        }
+                        .buttonStyle(TVPlain())
+                    }
+                }
+                .padding(.vertical, 10)
+            }
+            .frame(width: 380)
+            .focusSection()
+
+            ScrollView(.vertical, showsIndicators: false) {
+                if let cat = cats.first(where: { $0.id == (category ?? cats.first?.id) }) {
+                    let titles = model.titles(kind, in: cat)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("\(cat.name) · \(titles.count)").font(.system(size: 26, weight: .medium)).foregroundStyle(Theme.muted)
+                        LazyVGrid(columns: columns, alignment: .leading, spacing: 40) {
+                            ForEach(titles) { e in TVPosterTile(entry: e) }
+                        }
+                    }
+                    .padding(.vertical, 20).padding(.trailing, TV.pad)
+                } else {
+                    Text(model.loadingCatalog ? "Die Mediathek wird geladen …" : "Keine Kategorien")
+                        .font(.system(size: 28)).foregroundStyle(Theme.muted).padding(40)
+                }
+            }
+            .scrollClipDisabled()
+            .focusSection()
+        }
+        .padding(.leading, TV.pad).padding(.top, 20)
+    }
+}

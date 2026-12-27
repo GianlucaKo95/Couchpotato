@@ -62,6 +62,11 @@ WIDGET_PROFILE="$PROFILE_NAME Widgets"
 python3 ci/asc.py extra "$WORK" "$WIDGET_ID" "$WIDGET_PROFILE" "Couchpotato Widgets" 2>&1 | tee -a "$REPORT"
 [ -f "$WORK/$WIDGET_ID.json" ] || { log "!! Profil für die Widgets konnte nicht erzeugt werden"; exit 34; }
 WIDGET_UUID=$(python3 -c "import json;print(json.load(open('$WORK/$WIDGET_ID.json'))['uuid'])")
+# Apple TV – same bundle id (one app in the store), its own tvOS profile with the same certificate
+TV_PROFILE="$PROFILE_NAME TV"
+python3 ci/asc.py extra "$WORK" de.koeven.couchpotato "$TV_PROFILE" "Couchpotato" TVOS_APP_STORE tv 2>&1 | tee -a "$REPORT"
+[ -f "$WORK/tv.json" ] || { log "!! Profil für Apple TV konnte nicht erzeugt werden"; exit 36; }
+TV_UUID=$(python3 -c "import json;print(json.load(open('$WORK/tv.json'))['uuid'])")
 
 openssl x509 -inform DER -in "$WORK/cert.der" -out "$WORK/cert.pem"
 openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" -out "$WORK/sign.p12" -passout pass:ci -legacy >/dev/null 2>&1 \
@@ -78,13 +83,14 @@ security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr 
 for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
   mkdir -p "$d" && cp "$WORK/profile.mobileprovision" "$d/$PROFILE_UUID.mobileprovision"
   cp "$WORK/$WIDGET_ID.mobileprovision" "$d/$WIDGET_UUID.mobileprovision"
+  cp "$WORK/tv.mobileprovision" "$d/$TV_UUID.mobileprovision"
 done
 
-python3 - "$PROFILE_NAME" "$WIDGET_PROFILE" <<'PY'
+python3 - "$PROFILE_NAME" "$WIDGET_PROFILE" "$TV_PROFILE" <<'PY'
 import sys
 s = open("project.yml").read()
-# first target = the app, second = the widget extension
-for name in sys.argv[1:3]:
+# first target = the app, second = the widget extension, third = the Apple TV app
+for name in sys.argv[1:4]:
     s = s.replace("CODE_SIGN_STYLE: Automatic",
                   f'CODE_SIGN_STYLE: Manual\n        CODE_SIGN_IDENTITY: "Apple Distribution"\n        PROVISIONING_PROFILE_SPECIFIER: "{name}"', 1)
 open("project.yml", "w").write(s)
@@ -135,3 +141,27 @@ if [ -n "$GITHUB_OUTPUT" ]; then
   echo "build=${GITHUB_RUN_NUMBER:-1}" >> "$GITHUB_OUTPUT"
 fi
 log "Hochgeladen: Version $(grep MARKETING_VERSION project.yml | head -1 | sed 's/.*: *//; s/\"//g') Build ${GITHUB_RUN_NUMBER:-1}"
+
+# ---------- Apple TV ----------
+log ""
+log "== Apple TV =="
+python3 ci/asc.py tvplatform de.koeven.couchpotato "$(grep MARKETING_VERSION project.yml | head -1 | sed 's/.*: *//; s/\"//g')" 2>&1 | tee -a "$REPORT"
+xcodebuild archive \
+  -project Couchpotato.xcodeproj -scheme CouchpotatoTV -configuration Release \
+  -destination 'generic/platform=tvOS' -archivePath build/CouchpotatoTV.xcarchive \
+  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" \
+  CP_SUPABASE_URL="${SUPABASE_URL}" CP_SUPABASE_KEY="${SUPABASE_PUBLISHABLE_KEY}" > archive-tv.log 2>&1
+RES=$?
+grep -E "error:|ARCHIVE (SUCCEEDED|FAILED)" archive-tv.log | sort -u | head -30 | tee -a "$REPORT"
+[ $RES -eq 0 ] || { tail -40 archive-tv.log | tee -a "$REPORT"; log "!! Apple TV: Archivieren fehlgeschlagen ($RES)"; exit 37; }
+sed -e "s#<key>${WIDGET_ID}</key><string>${WIDGET_PROFILE}</string>##" -e "s#<string>${PROFILE_NAME}</string></dict>#<string>${TV_PROFILE}</string></dict>#" ExportOptions.plist > ExportOptionsTV.plist
+xcodebuild -exportArchive -archivePath build/CouchpotatoTV.xcarchive -exportOptionsPlist ExportOptionsTV.plist -exportPath build/export-tv > export-tv.log 2>&1
+RES=$?
+grep -iE "error|EXPORT" export-tv.log | sort -u | head -20 | tee -a "$REPORT"
+[ $RES -eq 0 ] || { log "!! Apple TV: Export fehlgeschlagen ($RES)"; exit 38; }
+TVIPA=$(ls build/export-tv/*.ipa | head -1)
+xcrun altool --upload-app -f "$TVIPA" -t appletvos --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" > upload-tv.log 2>&1
+RES=$?
+tail -20 upload-tv.log | tee -a "$REPORT"
+[ $RES -eq 0 ] || { log "!! Apple TV: Upload fehlgeschlagen ($RES)"; exit 39; }
+log "Apple TV hochgeladen: Build ${GITHUB_RUN_NUMBER:-1}"

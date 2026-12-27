@@ -32,6 +32,20 @@ RC=$?
 log "xcodebuild: $RC"
 grep -E "error:|note:|Test Case .*(passed|failed)|Executed [0-9]+ test" build.log | sed 's#/Users/runner/work/[^/]*/[^/]*/##' | awk '!seen[$0]++' | head -120 | tee -a "$REPORT"
 [ $RC -eq 0 ] || { log "== Letzte Zeilen =="; tail -25 build.log | tee -a "$REPORT"; }
+# Apple TV: build for the device without signing (needs only the tvOS SDK, no simulator)
+log ""
+log "== Apple TV bauen =="
+xcodebuild build \
+  -project Couchpotato.xcodeproj -scheme CouchpotatoTV \
+  -destination 'generic/platform=tvOS' -derivedDataPath build/dd-tv \
+  CODE_SIGNING_ALLOWED=NO \
+  CP_SUPABASE_URL="${SUPABASE_URL}" CP_SUPABASE_KEY="${SUPABASE_PUBLISHABLE_KEY}" > build-tv.log 2>&1
+TVRC=$?
+log "xcodebuild tvOS: $TVRC"
+grep -E "error:" build-tv.log | sed 's#/Users/runner/work/[^/]*/[^/]*/##' | awk '!seen[$0]++' | head -80 | tee -a "$REPORT"
+[ $TVRC -eq 0 ] || { log "== Letzte Zeilen (tvOS) =="; tail -25 build-tv.log | tee -a "$REPORT"; }
+[ $RC -eq 0 ] && RC=$TVRC
+
 log ""
 log "== Warnungen (Auswahl) =="
 grep -E "warning:" build.log | grep -v "/build/dd/" | sed 's#/Users/runner/work/[^/]*/[^/]*/##' | awk '!seen[$0]++' | head -30 >> "$REPORT"

@@ -39,6 +39,7 @@ enum Prefs {
         set { d.set(newValue, forKey: "cp.cataloghours") }
     }
 
+    #if os(iOS)
     static var orientation: Orientation {
         get { Orientation(rawValue: d.string(forKey: "cp.orientation") ?? "") ?? .auto }
         set { d.set(newValue.rawValue, forKey: "cp.orientation"); Orientation.apply() }
@@ -68,11 +69,14 @@ enum Prefs {
             }
         }
     }
+    #endif
 }
 
+#if os(iOS)
 /// Lets the app lock the orientation ("Darstellung → Ausrichtung").
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
         Prefs.orientation.mask
     }
 }
+#endif

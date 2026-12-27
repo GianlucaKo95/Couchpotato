@@ -88,8 +88,9 @@ def _profile(workdir, bundle_identifier, profile_name, cert):
                "name": prof["attributes"]["name"]}, open(f"{workdir}/ids.json", "w"))
     print("Profil:", prof["attributes"]["name"], prof["attributes"]["uuid"])
 
-def extra(workdir, bundle_identifier, profile_name, display_name):
-    """Profil für eine Erweiterung (z. B. Widgets) mit dem Zertifikat aus `create`; legt die Bundle-ID bei Bedarf an."""
+def extra(workdir, bundle_identifier, profile_name, display_name, profile_type="IOS_APP_STORE", out_name=None):
+    """Profil für eine Erweiterung (z. B. Widgets) oder die Apple-TV-App (profile_type TVOS_APP_STORE) mit dem
+    Zertifikat aus `create`; legt die Bundle-ID bei Bedarf an."""
     cert_id = json.load(open(f"{workdir}/ids.json"))["certificate"]
     ids = api("GET", f"/v1/bundleIds?filter[identifier]={bundle_identifier}&limit=50")["data"]
     bundle = next((b for b in ids if b["attributes"]["identifier"] == bundle_identifier), None)
@@ -98,12 +99,13 @@ def extra(workdir, bundle_identifier, profile_name, display_name):
             "identifier": bundle_identifier, "name": display_name, "platform": "IOS"}}})["data"]
         print("Bundle-ID angelegt:", bundle_identifier)
     prof = api("POST", "/v1/profiles", {"data": {"type": "profiles",
-        "attributes": {"name": profile_name, "profileType": "IOS_APP_STORE"},
+        "attributes": {"name": profile_name, "profileType": profile_type},
         "relationships": {"bundleId": {"data": {"type": "bundleIds", "id": bundle["id"]}},
                           "certificates": {"data": [{"type": "certificates", "id": cert_id}]}}}})["data"]
-    open(f"{workdir}/{bundle_identifier}.mobileprovision", "wb").write(base64.b64decode(prof["attributes"]["profileContent"]))
-    json.dump({"uuid": prof["attributes"]["uuid"], "name": prof["attributes"]["name"]},
-              open(f"{workdir}/{bundle_identifier}.json", "w"))
+    out = out_name or bundle_identifier
+    open(f"{workdir}/{out}.mobileprovision", "wb").write(base64.b64decode(prof["attributes"]["profileContent"]))
+    json.dump({"uuid": prof["attributes"]["uuid"], "name": prof["attributes"]["name"], "profile": prof["id"]},
+              open(f"{workdir}/{out}.json", "w"))
     print("Profil:", prof["attributes"]["name"], prof["attributes"]["uuid"])
 
 def cleanup(workdir):
@@ -117,6 +119,19 @@ def cleanup(workdir):
             print("gelöscht:", kind, ids[key])
         except SystemExit:
             pass
+
+def tvplatform(bundle_identifier, version):
+    """Fügt der App in App Store Connect die Plattform Apple TV hinzu (eine tvOS-Version), falls sie noch fehlt –
+    ohne sie nimmt TestFlight keinen tvOS-Build an."""
+    app = api("GET", f"/v1/apps?filter[bundleId]={bundle_identifier}").get("data", [])
+    if not app: print("App nicht gefunden", file=sys.stderr); raise SystemExit(42)
+    have = api("GET", f"/v1/apps/{app[0]['id']}/appStoreVersions?filter[platform]=TV_OS&limit=5").get("data", [])
+    if have:
+        print("Apple TV ist schon angelegt:", have[0]["attributes"].get("versionString")); return
+    v = api("POST", "/v1/appStoreVersions", {"data": {"type": "appStoreVersions",
+        "attributes": {"platform": "TV_OS", "versionString": version},
+        "relationships": {"app": {"data": {"type": "apps", "id": app[0]["id"]}}}}})["data"]
+    print("Apple TV hinzugefügt: Version", v["attributes"].get("versionString"))
 
 def purge(max_age_seconds=7200):
     """Löscht Profile und Zertifikate früherer CI-Läufe (Name „Couchpotato CI <Lauf>-<Unix-Zeit>“), die älter als 2 Stunden sind.
@@ -224,6 +239,7 @@ if __name__ == "__main__":
     if cmd == "purge": purge(int(sys.argv[2]) if len(sys.argv) > 2 else 7200); raise SystemExit
     if cmd == "status": status(sys.argv[2]); raise SystemExit
     if cmd == "create": create(sys.argv[2], sys.argv[3], sys.argv[4])
-    elif cmd == "extra": extra(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5])
+    elif cmd == "extra": extra(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5], *sys.argv[6:8])
+    elif cmd == "tvplatform": tvplatform(sys.argv[2], sys.argv[3])
     elif cmd == "cleanup": cleanup(sys.argv[2])
     elif cmd == "release": release(sys.argv[2], sys.argv[3], sys.argv[4])

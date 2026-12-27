@@ -35,6 +35,7 @@ extension Color {
     }
 }
 
+#if os(iOS)
 /// The one primary action of a screen: bright Liquid Glass with dark text, like "Play" in Apple's TV app.
 struct AccentButton: ButtonStyle {
     var wide = true
@@ -71,6 +72,8 @@ struct GlassCircle: ButtonStyle {
             .glassEffect(.regular.interactive(), in: Circle())
     }
 }
+
+#endif
 
 /// A small text line under a title: "Live" with a red dot, "Jetzt" in gold.
 struct LiveBadge: View {

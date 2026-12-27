@@ -47,6 +47,7 @@ enum Backup {
 }
 
 /// The exported file for the share sheet / "In Dateien sichern".
+#if os(iOS)
 struct BackupDocument: FileDocument {
     static var readableContentTypes: [UTType] { [.json] }
     let data: Data
@@ -136,3 +137,4 @@ struct BackupSection: View {
         }
     }
 }
+#endif
