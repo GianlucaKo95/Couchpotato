@@ -441,3 +441,9 @@ body.kid .backdrop-shade { background: linear-gradient(90deg, rgba(42, 125, 225,
 .guide-now { position: absolute; top: 34px; bottom: 0; width: 3px; background: #E8B86D; }
 .guide-empty { margin-top: 30px; }
 .guide-grid.focused { box-shadow: none !important; outline: none !important; transform: none !important; }
+.show-card { width: 380px; min-height: 120px; margin-right: 24px; padding: 18px 22px; border-radius: 18px; background: rgba(255, 255, 255, .07); text-align: left; flex-shrink: 0; }
+.show-card .show-title { font-size: 26px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.show-card { box-sizing: border-box; overflow: hidden; }
+.show-card .sub { margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.show-card.focused { background: #F2F0EC; color: #111517; box-shadow: 0 0 0 4px #E8B86D; }
+.show-card.focused .sub { color: #111517; }
