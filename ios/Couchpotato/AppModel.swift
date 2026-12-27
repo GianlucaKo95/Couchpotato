@@ -703,7 +703,7 @@ final class AppModel: ObservableObject {
 
     /// First 8 hex digits of SHA-256(server|user), lowercased, without a trailing slash.
     static func providerId(_ l: XtreamLogin) -> String? {
-        var base = l.server.trimmingCharacters(in: .whitespacesAndNewlines)
+        var base = l.base.trimmingCharacters(in: .whitespacesAndNewlines)
         while base.hasSuffix("/") { base.removeLast() }
         let user = l.user.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !base.isEmpty, !user.isEmpty else { return nil }

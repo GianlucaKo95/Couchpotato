@@ -142,7 +142,7 @@ internal class TwitchSplit(private val a: PlayerActivity, private val root: Fram
             setPadding(0, 0, 0, a.dp(12))
         })
         fun row() = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = a.dp(8) }
-        list.take(60).forEach { it -> panel.addView(a.pillButton(it.title).apply { setOnClickListener { startChannel(it) } }, row()) }
+        list.take(60).forEach { ch -> panel.addView(a.pillButton(ch.title).apply { setOnClickListener { startChannel(ch) } }, row()) }
         panel.addView(a.pillButton("Abbrechen").apply { setOnClickListener { hidePicker() } }, row())
         val scroll = android.widget.ScrollView(a).apply {
             setPadding(a.dp(24), a.dp(20), a.dp(24), a.dp(20))
