@@ -507,6 +507,38 @@ class PlayerActivity : Activity() {
         super.onDestroy()
     }
 
+    /** AP-4.1 – fetch subtitles for the current title and add them to its media item. */
+    internal fun loadOpenSubtitles() {
+        val index = player.currentMediaItemIndex
+        val item = items.getOrNull(index) ?: return
+        val lang = player.trackSelectionParameters.preferredTextLanguages.firstOrNull()?.take(2)?.ifBlank { null } ?: "de"
+        toast("Suche Untertitel …")
+        Thread {
+            val r = runCatching { OpenSubtitles.fetch(this, item, lang) }
+            runOnUiThread {
+                if (isFinishing || !::player.isInitialized) return@runOnUiThread
+                r.onFailure { toast(it.message ?: "Keine Untertitel gefunden") }
+                r.onSuccess { found ->
+                    if (player.currentMediaItemIndex != index) return@onSuccess
+                    val cur = player.currentMediaItem ?: return@onSuccess
+                    val sub = MediaItem.SubtitleConfiguration.Builder(android.net.Uri.fromFile(found.file))
+                        .setMimeType(androidx.media3.common.MimeTypes.TEXT_VTT)
+                        .setLanguage(found.lang)
+                        .setLabel("OpenSubtitles")
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .build()
+                    val pos = player.currentPosition
+                    player.replaceMediaItem(index, cur.buildUpon().setSubtitleConfigurations(listOf(sub)).build())
+                    player.seekTo(index, pos)
+                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                        .setPreferredTextLanguage(found.lang).build()
+                    toast("Untertitel geladen" + (found.name.takeIf { it.isNotBlank() }?.let { " · $it" } ?: ""))
+                }
+            }
+        }.start()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // AP-1.4 – live: digits pick the n-th channel of the list (as numbered in the channel list), 0 = previous one
         if (isLive && event.keyCode in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9 && !overlays.menuVisible) {

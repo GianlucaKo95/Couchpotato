@@ -350,7 +350,8 @@ internal class VodControls(private val a: PlayerActivity, root: FrameLayout) {
                 }
             }
         }
-        if (entries.isEmpty()) { a.toast("Dieser Titel hat nur eine Tonspur und keine Untertitel"); return }
+        // AP-4.1 – from OpenSubtitles (only when asked; costs one of the daily downloads)
+        entries += Triple("Untertitel suchen (OpenSubtitles)", false) { a.loadOpenSubtitles() }
         openPanel("Audio & Untertitel", entries)
     }
 
