@@ -111,6 +111,7 @@ struct HomeView: View {
                 }
             }
         }
+        TodayLiveRow()
         let forYou = model.forYou
         if !forYou.items.isEmpty { PosterRow(title: "Für dich", entries: forYou.items, selected: hero?.id, focus: focusEntry) }
         let mine = model.myList
@@ -269,5 +270,50 @@ struct TVMenuItems: View {
         ForEach(model.orderedTVs) { tv in
             Button { model.playOnTV(body_, on: tv) } label: { Label("Auf „\(tv.name)“ abspielen", systemImage: "tv") }
         }
+    }
+}
+
+/// AP-3.5 – "Heute live": what you follow today, otherwise the big sports; from the TV's guide.
+struct TodayLiveRow: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject private var guide = GuideStore.shared
+
+    var body: some View {
+        let mine = model.follows
+        let hits = guide.matching(mine.isEmpty ? AppModel.followDefaults : mine, prefer: Set(model.favorites.map(\.id)))
+        if !hits.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(mine.isEmpty ? "Heute live · Sport" : "Heute live").font(.title2.weight(.semibold)).foregroundStyle(Theme.text).padding(.horizontal, 20)
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 12) { ForEach(hits, id: \.self) { card($0) } }.padding(.horizontal, 20)
+                }
+            }
+            .task { await guide.refresh(from: model.orderedTVs.first); model.followReminders() }
+        } else {
+            Color.clear.frame(height: 0).task { await guide.refresh(from: model.orderedTVs.first); model.followReminders() }
+        }
+    }
+
+    private func card(_ h: GuideStore.Hit) -> some View {
+        let c = model.allChannels.first { $0.id == h.channelId }
+        let running = h.show.start <= Date()
+        let reminded = c.map { model.hasReminder($0.id, h.show.start) } ?? false
+        return Button {
+            guard let c else { return }
+            if running { model.startLive([c], at: c, category: "Heute live", fullscreen: true) }
+            else { model.toggleReminder(c, h.show.start, h.show.stop, h.show.title) }
+        } label: {
+            HStack(spacing: 10) {
+                if let c { ChannelLogo(channel: c, size: 40) }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text((reminded ? "⏰ " : "") + h.show.title).font(.subheadline.weight(.semibold)).lineLimit(2).foregroundStyle(Theme.text)
+                    Text("\(running ? "läuft jetzt" : h.show.start.formatted(date: .omitted, time: .shortened)) · \(c?.name ?? "")")
+                        .font(.caption).foregroundStyle(Theme.muted).lineLimit(1)
+                }
+            }
+            .padding(12).frame(width: 250, height: 84, alignment: .leading)
+            .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
     }
 }

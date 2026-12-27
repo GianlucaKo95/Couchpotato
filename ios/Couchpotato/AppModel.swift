@@ -698,6 +698,50 @@ final class AppModel: ObservableObject {
         objectWillChange.send()
     }
 
+    // MARK: follow (AP-3.5) – words you follow, same household entry as the TVs ("follow" + profile)
+
+    static let followDefaults = ["Bundesliga", "Champions League", "Europa League", "DFB-Pokal", "Länderspiel", "Formel 1", "Handball", "Darts", "Boxen", "NFL"]
+
+    var follows: [String] {
+        (data.string("couchpotato", "follow" + profile.suffix)?.data(using: .utf8)).flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String] }?
+            .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? []
+    }
+
+    func isFollowing(_ term: String) -> Bool { follows.contains { $0.caseInsensitiveCompare(term.trimmingCharacters(in: .whitespaces)) == .orderedSame } }
+
+    func toggleFollow(_ term: String) {
+        let t = String(term.trimmingCharacters(in: .whitespaces).prefix(40))
+        guard !t.isEmpty else { return }
+        let on = !isFollowing(t)
+        let list = on ? follows + [t] : follows.filter { $0.caseInsensitiveCompare(t) != .orderedSame }
+        let json = (try? JSONSerialization.data(withJSONObject: list)).flatMap { String(data: $0, encoding: .utf8) }
+        data.setString("couchpotato", "follow" + profile.suffix, json)
+        notice = on ? "Du folgst „\(t)“ – Erinnerungen kommen von selbst" : "Du folgst „\(t)“ nicht mehr"
+        objectWillChange.send()
+        if on { followReminders() }
+    }
+
+    /// What you follow gets reminders by itself (next 36 hours, at most 12 at a time); the TVs do the same.
+    func followReminders() {
+        let terms = follows
+        guard !terms.isEmpty else { return }
+        let now = Date(), nowMs = Int64(now.timeIntervalSince1970 * 1000)
+        var list = reminderList.filter { (($0["stop"] as? NSNumber)?.int64Value ?? 0) > nowMs }
+        let before = list.count
+        for h in GuideStore.shared.matching(terms, prefer: Set(favorites.map(\.id)), until: now.addingTimeInterval(36 * 3600)) where h.show.start > now {
+            if list.count >= 12 { break }
+            let ms = Int64(h.show.start.timeIntervalSince1970 * 1000)
+            if list.contains(where: { (($0["ch"] as? NSNumber)?.int64Value == h.channelId || $0["title"] as? String == h.show.title) && ($0["start"] as? NSNumber)?.int64Value == ms }) { continue }
+            guard let c = allChannels.first(where: { $0.id == h.channelId }) else { continue }
+            list.append(["ch": c.id, "name": c.name, "logo": c.logo ?? "", "cat": c.cat ?? "", "start": ms,
+                         "stop": Int64(h.show.stop.timeIntervalSince1970 * 1000), "title": h.show.title])
+        }
+        guard list.count != before else { return }
+        let json = (try? JSONSerialization.data(withJSONObject: list)).flatMap { String(data: $0, encoding: .utf8) }
+        data.setString("couchpotato", "reminders", json)
+        objectWillChange.send()
+    }
+
     /// AP-1.9 – a backup file replaces the household data here (and on the TVs at the next sync).
     func restoreBackup(_ snapshot: [String: Any]) {
         data.replace(with: snapshot)

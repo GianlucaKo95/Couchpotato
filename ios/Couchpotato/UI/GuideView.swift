@@ -42,6 +42,23 @@ final class GuideStore: ObservableObject {
         }.prefix(40))
     }
 
+    /// AP-3.5 – shows whose title holds one of the words, running now or starting until `until`;
+    /// one per title + start, favourites win.
+    func matching(_ terms: [String], prefer: Set<Int64>, until: Date = Calendar.current.date(bySettingHour: 23, minute: 59, second: 59, of: Date()) ?? Date(), limit: Int = 30) -> [Hit] {
+        let words = terms.map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        guard !words.isEmpty else { return [] }
+        let now = Date()
+        var best: [String: Hit] = [:]
+        for (sid, gi) in map where shows.indices.contains(gi) {
+            for s in shows[gi] where s.stop > now && s.start <= until && words.contains(where: { s.title.localizedCaseInsensitiveContains($0) }) {
+                let k = "\(s.title)@\(s.start.timeIntervalSince1970)"
+                if let old = best[k], !(prefer.contains(sid) && !prefer.contains(old.channelId)) { continue }
+                best[k] = Hit(channelId: sid, show: s)
+            }
+        }
+        return Array(best.values.sorted { $0.show.start < $1.show.start }.prefix(limit))
+    }
+
     /// From the first TV in the Wi-Fi; at most every 3 hours unless forced.
     func refresh(from tv: TvDevice?, force: Bool = false) async {
         guard let tv, !loading else { return }

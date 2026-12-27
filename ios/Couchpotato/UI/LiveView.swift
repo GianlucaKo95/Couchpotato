@@ -64,7 +64,7 @@ struct LiveView: View {
                 } message: {
                     Text("Der neue Name gilt auf allen Geräten im Haushalt.")
                 }
-                .task { await GuideStore.shared.refresh(from: model.orderedTVs.first) }
+                .task { await GuideStore.shared.refresh(from: model.orderedTVs.first); model.followReminders() }
                 .alert("Neue Senderliste", isPresented: Binding(get: { listFor != nil }, set: { if !$0 { listFor = nil } })) {
                     TextField("z. B. Sport, Nachrichten", text: $listName)
                     Button("Anlegen") { if let c = listFor, !listName.trimmingCharacters(in: .whitespaces).isEmpty { model.toggleChannelList(listName, c) }; listFor = nil }
@@ -101,7 +101,7 @@ struct LiveView: View {
         query.count >= 3 ? guide.search(query, prefer: Set(model.favorites.map(\.id))) : []
     }
 
-    private func programmeRow(_ h: GuideStore.Hit) -> some View {
+    func programmeRow(_ h: GuideStore.Hit) -> some View {
         let c = model.allChannels.first { $0.id == h.channelId }
         let running = h.show.start <= Date()
         let when = running ? "läuft jetzt"
@@ -165,7 +165,18 @@ struct LiveView: View {
                         }
                         // AP-2.7 – the own programme guide: "Tatort", "Bundesliga" …
                         if !programme.isEmpty {
-                            Text("Im Programm").font(.headline).frame(maxWidth: .infinity, alignment: .leading).padding(.top, 14).padding(.horizontal, 4)
+                            HStack {
+                                Text("Im Programm").font(.headline)
+                                Spacer()
+                                // AP-3.5 – follow the word: "Heute live" on Start and reminders by itself
+                                let q = query.trimmingCharacters(in: .whitespaces)
+                                Button { model.toggleFollow(q) } label: {
+                                    Label(model.isFollowing(q) ? "Folgst du" : "Folgen", systemImage: model.isFollowing(q) ? "checkmark" : "plus")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .buttonStyle(.bordered).tint(Theme.text)
+                            }
+                            .padding(.top, 14).padding(.horizontal, 4)
                             ForEach(programme, id: \.self) { h in programmeRow(h) }
                         }
                     }
