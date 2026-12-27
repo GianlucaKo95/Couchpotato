@@ -72,12 +72,17 @@ fun GuideScreen(vm: HomeViewModel) {
     val state by vm.state.collectAsState()
     val context = LocalContext.current
     val guide = remember { EpgStore.get(context) }
-    var onlyFavs by remember { mutableStateOf(true) }
+    // "fav", "all" or the name of an own channel list (AP-2.3)
+    var filter by remember { mutableStateOf("fav") }
     val favs = state.favorites
-    val channels: List<LiveChannel> = remember(onlyFavs, favs, guide.loadedAt) {
+    val lists = remember { de.koeven.couchpotato.data.ChannelLists.all(context) }
+    val channels: List<LiveChannel> = remember(filter, favs, guide.loadedAt) {
         val withGuide = favs.filter { guide.hasGuide(it.id) }
-        if (onlyFavs && withGuide.isNotEmpty()) withGuide
-        else withGuide + vm.liveChannelsWithGuide().filter { c -> favs.none { it.id == c.id } }
+        when (filter) {
+            "fav" -> if (withGuide.isNotEmpty()) withGuide else vm.liveChannelsWithGuide()
+            "all" -> withGuide + vm.liveChannelsWithGuide().filter { c -> favs.none { it.id == c.id } }
+            else -> lists.firstOrNull { it.name == filter }?.channels.orEmpty().filter { guide.hasGuide(it.id) }
+        }
     }
     val now = System.currentTimeMillis()
     var t0 by remember { mutableLongStateOf(floorHalfHour(now)) }
@@ -106,8 +111,9 @@ fun GuideScreen(vm: HomeViewModel) {
             Text("TV-Guide", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
             Text("  ·  " + dayFmt.format(Date(t0)), style = MaterialTheme.typography.bodyMedium, color = CpColors.TextMuted)
             Spacer(Modifier.weight(1f))
-            TabPill("Favoriten", selected = onlyFavs) { onlyFavs = true; row = 0 }
-            TabPill("Alle mit Programm", selected = !onlyFavs) { onlyFavs = false; row = 0 }
+            TabPill("Favoriten", selected = filter == "fav") { filter = "fav"; row = 0 }
+            lists.forEach { l -> TabPill(l.name, selected = filter == l.name) { filter = l.name; row = 0 } }
+            TabPill("Alle mit Programm", selected = filter == "all") { filter = "all"; row = 0 }
         }
         // what the cursor is on
         Column(Modifier.padding(horizontal = ScreenPadding).height(78.dp)) {

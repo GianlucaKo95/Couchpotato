@@ -117,11 +117,23 @@ fun ContextMenu(title: String, actions: List<MenuAction>, onDismiss: () -> Unit)
  * AP-1.8 – own name for a channel; empty = the provider's name again. The name is kept in the
  * household, so every device shows it.
  */
-@OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
 fun RenameChannelDialog(channel: de.koeven.couchpotato.data.LiveChannel, onSave: (String?) -> Unit, onDismiss: () -> Unit) {
     val own = de.koeven.couchpotato.data.ChannelNames.custom(channel.id)
-    var text by remember { mutableStateOf(channel.name) }
+    TextInputDialog(
+        title = "Sender umbenennen",
+        initial = channel.name,
+        onSave = onSave,
+        onDismiss = onDismiss,
+        extra = if (own != null) MenuAction("Name des Anbieters wiederherstellen") { onSave(null) } else null,
+    )
+}
+
+/** One line of text (TV keyboard) with Speichern / Abbrechen; empty = null. */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+fun TextInputDialog(title: String, initial: String, onSave: (String?) -> Unit, onDismiss: () -> Unit, extra: MenuAction? = null) {
+    var text by remember { mutableStateOf(initial) }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier
@@ -131,11 +143,11 @@ fun RenameChannelDialog(channel: de.koeven.couchpotato.data.LiveChannel, onSave:
                 .padding(22.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text("Sender umbenennen", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = CpColors.Text)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, color = CpColors.Text)
             TextFieldButton(label = "Name", value = text, onValueChange = { text = it })
             val actions = buildList {
                 add(MenuAction("Speichern") { onSave(text.trim().ifEmpty { null }) })
-                if (own != null) add(MenuAction("Name des Anbieters wiederherstellen") { onSave(null) })
+                extra?.let { add(it) }
                 add(MenuAction("Abbrechen") {})
             }
             actions.forEach { action ->

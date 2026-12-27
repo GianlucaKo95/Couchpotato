@@ -71,6 +71,29 @@ class EpgStore(context: Context) {
 
     fun hasGuide(streamId: Long): Boolean = map.containsKey(streamId)
 
+    data class Hit(val streamId: Long, val show: Show)
+
+    /**
+     * AP-2.7 – search the whole guide: what runs now first, then what comes, by start time; nothing
+     * that is over. One stream per guide channel ([prefer] = favourites win over HD/SD twins).
+     */
+    fun search(query: String, prefer: Set<Long> = emptySet(), limit: Int = 40): List<Hit> {
+        val q = query.trim().lowercase(Locale.GERMANY)
+        if (q.length < 3) return emptyList()
+        val now = System.currentTimeMillis()
+        val streamOf = HashMap<Int, Long>()
+        for ((sid, gi) in map) {
+            val old = streamOf[gi]
+            if (old == null || (sid in prefer && old !in prefer)) streamOf[gi] = sid
+        }
+        val hits = ArrayList<Hit>()
+        shows.forEachIndexed { gi, list ->
+            val sid = streamOf[gi] ?: return@forEachIndexed
+            for (s in list) if (s.stop > now && s.title.lowercase(Locale.GERMANY).contains(q)) hits += Hit(sid, s)
+        }
+        return hits.sortedWith(compareBy<Hit> { if (it.show.start <= now) 0 else 1 }.thenBy { it.show.start }).take(limit)
+    }
+
     /** Every show of a channel (oldest first); empty = no guide. */
     fun showsFor(streamId: Long): List<Show> = map[streamId]?.let { shows.getOrNull(it) } ?: emptyList()
 

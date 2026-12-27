@@ -55,6 +55,11 @@ class HomeViewModel(app: Application) : AndroidViewModel(app) {
             .distinctBy { it.id }.toList()
     }
 
+    /** A live channel of the catalogue by its stream id (for guide search hits). */
+    fun liveChannel(id: Long): de.koeven.couchpotato.data.LiveChannel? =
+        ctx.entries?.firstOrNull { it.kind == SearchEntry.KIND_LIVE && it.id == id }
+            ?.let { de.koeven.couchpotato.data.LiveChannel(it.id, it.name, it.image, it.categoryId) }
+
     init {
         XtreamClient.init(app)
         ctx.refreshLocal = { refreshLocal() }

@@ -149,6 +149,10 @@ fun SearchScreen(
         }
     }
     val liveChannels = results.live.map { LiveChannel(it.id, it.name, it.image, null) }
+    // AP-2.7 – the own programme guide: "Tatort", "Bundesliga" … now and coming
+    val guide = remember { de.koeven.couchpotato.data.EpgStore.get(context) }
+    var reminderTick by remember { mutableStateOf(0) }
+    val programme = remember(q, guide.loadedAt, favIds) { guide.search(q, favIds) }
     val suggestions: List<String> = if (showResults) {
         (recent.filter { it.contains(q, ignoreCase = true) && !it.equals(q, ignoreCase = true) } +
             titles.map { it.name.substringBefore(" (").trim() })
@@ -384,7 +388,42 @@ fun SearchScreen(
                             }
                         }
                     }
-                    if (results.isEmpty && results.query == query && state.configured && themed?.iptv.isNullOrEmpty()) {
+                    if (programme.isNotEmpty()) {
+                        item(key = "programme") {
+                            val hm = java.text.SimpleDateFormat("HH:mm", java.util.Locale.GERMANY)
+                            val day = java.text.SimpleDateFormat("EE HH:mm", java.util.Locale.GERMANY)
+                            val now = System.currentTimeMillis()
+                            Section("Im Programm (${programme.size}) · OK: ansehen oder erinnern") {
+                                items(programme, key = { "p${it.streamId}@${it.show.start}" }) { h ->
+                                    val ch = vm.liveChannel(h.streamId)
+                                    val running = h.show.start <= now
+                                    val todayKey = java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US)
+                                    val sameDay = todayKey.format(java.util.Date(h.show.start)) == todayKey.format(java.util.Date(now))
+                                    val reminded = reminderTick >= 0 && ch != null && de.koeven.couchpotato.data.Reminders.has(context, ch.id, h.show.start)
+                                    val whenText = when {
+                                        running -> "läuft jetzt"
+                                        sameDay -> "heute " + hm.format(java.util.Date(h.show.start))
+                                        else -> day.format(java.util.Date(h.show.start))
+                                    }
+                                    TileCard(
+                                        label = (if (reminded) "⏰ " else "") + h.show.title + "\n" + (ch?.name ?: "") + " · " + whenText,
+                                        width = 280.dp,
+                                        onClick = {
+                                            if (ch == null) return@TileCard
+                                            saveQuery()
+                                            if (running) vm.live.play(context, listOf(ch), 0)
+                                            else {
+                                                val on = de.koeven.couchpotato.data.Reminders.toggle(context, ch, h.show)
+                                                reminderTick++
+                                                Notice.show(if (on) "Erinnerung: ${h.show.title} · $whenText" else "Erinnerung gelöscht")
+                                            }
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (results.isEmpty && results.query == query && state.configured && themed?.iptv.isNullOrEmpty() && programme.isEmpty()) {
                         item(key = "none") {
                             Text("Keine Treffer bei deinem IPTV-Anbieter.", color = CpColors.TextMuted)
                         }

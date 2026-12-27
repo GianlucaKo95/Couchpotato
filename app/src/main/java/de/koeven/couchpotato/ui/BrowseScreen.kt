@@ -73,6 +73,8 @@ private sealed interface BrowseMenu {
     data class Category(val category: LiveCategory, val hidden: Boolean) : BrowseMenu
     data class Channel(val channel: LiveChannel) : BrowseMenu
     data class Rename(val channel: LiveChannel) : BrowseMenu
+    data class Lists(val channel: LiveChannel) : BrowseMenu
+    data class NewList(val channel: LiveChannel) : BrowseMenu
 }
 
 private val GridGap = DesignTv.gridGap
@@ -156,7 +158,8 @@ fun BrowseScreen(
         vm.library.applyCategoryChanges()
     }
 
-    LaunchedEffect(kind) {
+    var listsTick by remember { mutableStateOf(0) }    // AP-2.3: a list changed → categories again
+    LaunchedEffect(kind, listsTick) {
         vm.library.browseKind = kind
         try {
             val cats = vm.library.allCategories(kind)
@@ -171,7 +174,7 @@ fun BrowseScreen(
         }
     }
 
-    LaunchedEffect(kind, selectedId, sortMode) {
+    LaunchedEffect(kind, selectedId, sortMode, listsTick) {
         val id = selectedId ?: return@LaunchedEffect
         vm.library.browseCategoryId = id
         content = BrowseContent.Loading
@@ -574,7 +577,35 @@ fun BrowseScreen(
                     vm.live.toggleFavorite(m.channel)
                 },
                 MenuAction("Umbenennen") { menu = BrowseMenu.Rename(m.channel) },
+                MenuAction("Zu einer Liste …") { menu = BrowseMenu.Lists(m.channel) },
             ),
+            onDismiss = { menu = null },
+        )
+        is BrowseMenu.Lists -> {
+            val lists = de.koeven.couchpotato.data.ChannelLists.all(context)
+            ContextMenu(
+                title = m.channel.name,
+                actions = lists.map { l ->
+                    val inIt = l.channels.any { it.id == m.channel.id }
+                    MenuAction((if (inIt) "✓ " else "") + l.name) {
+                        val on = de.koeven.couchpotato.data.ChannelLists.toggle(context, l.name, m.channel)
+                        Notice.show(if (on) "In „${l.name}“" else "Aus „${l.name}“ entfernt")
+                        listsTick++
+                    }
+                } + MenuAction("Neue Liste …") { menu = BrowseMenu.NewList(m.channel) },
+                onDismiss = { if (menu is BrowseMenu.Lists) menu = null },
+            )
+        }
+        is BrowseMenu.NewList -> TextInputDialog(
+            title = "Neue Senderliste",
+            initial = "",
+            onSave = { name ->
+                if (!name.isNullOrBlank()) {
+                    de.koeven.couchpotato.data.ChannelLists.toggle(context, name, m.channel)
+                    Notice.show("Liste „${name.trim()}“ angelegt")
+                    listsTick++
+                }
+            },
             onDismiss = { menu = null },
         )
         is BrowseMenu.Rename -> RenameChannelDialog(

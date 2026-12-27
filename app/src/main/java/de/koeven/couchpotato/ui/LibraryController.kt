@@ -31,7 +31,12 @@ class LibraryController(
             // category names missing (that request failed): use the ids from the titles
             ?: entries.asSequence().filter { it.kind == kind }.mapNotNull { it.categoryId }.distinct()
                 .map { LiveCategory(it, "Kategorie $it") }.toList()
-        return sortedByOwnOrder(kind, list)
+        val sorted = sortedByOwnOrder(kind, list)
+        if (kind != SearchEntry.KIND_LIVE) return sorted
+        // AP-2.3 – own channel lists first
+        val own = de.koeven.couchpotato.data.ChannelLists.all(ctx.app)
+            .map { LiveCategory(de.koeven.couchpotato.data.ChannelLists.PREFIX + it.name, "☆ " + it.name) }
+        return own + sorted
     }
 
     private fun sortedByOwnOrder(kind: Char, list: List<LiveCategory>): List<LiveCategory> =
@@ -46,8 +51,10 @@ class LibraryController(
 
     /** Number of titles per category (for the Mediathek list). */
     suspend fun categoryCounts(kind: Char): Map<String, Int> = withContext(Dispatchers.Default) {
-        catalog.entries().asSequence().filter { it.kind == kind }.mapNotNull { it.categoryId }
+        val counts = catalog.entries().asSequence().filter { it.kind == kind }.mapNotNull { it.categoryId }
             .groupingBy { it }.eachCount()
+        if (kind != SearchEntry.KIND_LIVE) counts
+        else counts + de.koeven.couchpotato.data.ChannelLists.all(ctx.app).associate { de.koeven.couchpotato.data.ChannelLists.PREFIX + it.name to it.channels.size }
     }
 
     /** Newest first / A–Z (German collation: Ä next to A) / best rating (unrated last). */
@@ -76,6 +83,9 @@ class LibraryController(
     }
 
     suspend fun liveChannels(categoryId: String): List<LiveChannel> = withContext(Dispatchers.Default) {
+        if (categoryId.startsWith(de.koeven.couchpotato.data.ChannelLists.PREFIX)) {
+            return@withContext de.koeven.couchpotato.data.ChannelLists.get(ctx.app, categoryId.removePrefix(de.koeven.couchpotato.data.ChannelLists.PREFIX))?.channels.orEmpty()
+        }
         catalog.entries().filter { it.kind == SearchEntry.KIND_LIVE && it.categoryId == categoryId }
             .map { LiveChannel(it.id, it.name, it.image, it.categoryId) }
             .distinctBy { it.id }
