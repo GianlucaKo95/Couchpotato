@@ -98,8 +98,9 @@ class LiveTvController(private val ctx: HomeContext) {
             if (r == null) add("Noch nicht geladen · 2 Anfragen, danach einmal am Tag im Hintergrund")
             else {
                 add("Favoriten mit Programm: $withGuide von ${favs.size}")
-                add("Sender mit Programm: ${r.byId + r.byName} (${r.byId} über die Kennung, ${r.byName} über den Namen)")
-                add("Programm: ${r.guideChannels} Sender, ${r.shows} Sendungen bis ${day.format(java.util.Date(r.to))}")
+                add("Sender mit Programm: ${r.byId + r.byName + r.byExtra} (Anbieter: ${r.byId} über die Kennung, ${r.byName} über den Namen · Ersatzquelle: ${r.byExtra})")
+                add("Programm: ${r.shows} Sendungen bis ${day.format(java.util.Date(r.to))} · Anbieter ${r.guideChannels} Sender, Ersatzquelle epgshare01 ${r.extraChannels} Sender" +
+                    (r.extraError?.let { " (nicht erreichbar: $it)" } ?: ""))
                 add("Geladen ${day.format(java.util.Date(r.loadedAt))} · ${String.format(java.util.Locale.GERMANY, "%.1f MB", r.bytes / 1_048_576.0)}")
             }
         }.joinToString("\n")

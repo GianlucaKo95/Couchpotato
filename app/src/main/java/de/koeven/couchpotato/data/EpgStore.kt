@@ -29,6 +29,7 @@ class EpgStore(context: Context) {
     data class Report(
         val loadedAt: Long, val bytes: Long, val guideChannels: Int, val shows: Int,
         val byId: Int, val byName: Int, val from: Long, val to: Long,
+        val byExtra: Int = 0, val extraChannels: Int = 0, val extraError: String? = null,
     )
 
     @Volatile private var map: Map<Long, Int> = emptyMap()          // stream id → guide channel
@@ -49,7 +50,8 @@ class EpgStore(context: Context) {
             }
             map = m; shows = list
             report = o.optJSONObject("report")?.let { r ->
-                Report(r.getLong("at"), r.getLong("bytes"), r.getInt("gc"), r.getInt("shows"), r.getInt("byId"), r.getInt("byName"), r.getLong("from"), r.getLong("to"))
+                Report(r.getLong("at"), r.getLong("bytes"), r.getInt("gc"), r.getInt("shows"), r.getInt("byId"), r.getInt("byName"), r.getLong("from"), r.getLong("to"),
+                    r.optInt("byExtra"), r.optInt("xc"), r.optString("xerr").ifEmpty { null })
             }
         }
     }
@@ -82,33 +84,73 @@ class EpgStore(context: Context) {
     suspend fun download(client: XtreamClient, channels: List<Pair<Long, String>>): Report {
         val epgIds = client.liveEpgIds()
         var bytes = 0L
-        val parsed = client.xmltv { input -> Counting(input).let { c -> parse(c).also { bytes = c.count } } }
-        // guide channel lookup: exact id (lower case) and cleaned id/names
-        val byExact = HashMap<String, Int>()
-        val byClean = HashMap<String, Int>()
-        parsed.channels.forEachIndexed { i, ch ->
-            byExact.putIfAbsent(ch.id.lowercase(), i)
-            (listOf(ch.id) + ch.names).map(::clean).filter { it.length >= 2 }.forEach { key ->
-                val old = byClean[key]
-                // the same name twice (several countries): the one with more shows wins
-                if (old == null || parsed.shows[i].size > parsed.shows[old].size) byClean[key] = i
+        val own = client.xmltv { input -> Counting(input).let { c -> parse(c).also { bytes = c.count } } }
+        // backup source (measured 27.12.: the provider has ~4 shows per channel for 3 days, this one
+        // ~90 for 5 days): a separate service, costs the provider nothing; failing is fine
+        var extraError: String? = null
+        val extra = runCatching { fetchExtra() }.onFailure { extraError = it.message ?: it.javaClass.simpleName }.getOrNull()
+        val a = Lookup(own)
+        val b = extra?.let { Lookup(it) }
+        val offset = own.channels.size
+        val m = HashMap<Long, Int>()
+        var byId = 0; var byName = 0; var byExtra = 0
+        for ((id, name) in channels) {
+            val viaId = epgIds[id]?.let { a.exact[it.lowercase()] ?: a.clean[clean(it)] }?.takeIf { own.shows[it].isNotEmpty() }
+            val viaName = if (viaId == null) a.clean[clean(name)]?.takeIf { own.shows[it].isNotEmpty() } else null
+            val mine = viaId ?: viaName
+            val other = b?.let { epgIds[id]?.let { e -> it.exact[e.lowercase()] ?: it.clean[clean(e)] } ?: it.clean[clean(name)] }
+                ?.takeIf { extra?.shows?.get(it)?.isNotEmpty() == true }
+            // the provider's own guide unless it is thin and the backup knows the channel better
+            val ownCount = mine?.let { own.shows[it].size } ?: 0
+            val otherCount = other?.let { extra?.shows?.get(it)?.size } ?: 0
+            when {
+                mine != null && (other == null || ownCount >= THIN || ownCount >= otherCount) -> {
+                    m[id] = mine; if (viaId != null) byId++ else byName++
+                }
+                other != null -> { m[id] = offset + other; byExtra++ }
             }
         }
-        val m = HashMap<Long, Int>()
-        var byId = 0; var byName = 0
-        for ((id, name) in channels) {
-            val viaId = epgIds[id]?.let { byExact[it.lowercase()] ?: byClean[clean(it)] }
-            if (viaId != null && parsed.shows[viaId].isNotEmpty()) { m[id] = viaId; byId++; continue }
-            val viaName = byClean[clean(name)]
-            if (viaName != null && parsed.shows[viaName].isNotEmpty()) { m[id] = viaName; byName++ }
-        }
-        val all = parsed.shows.sumOf { it.size }
-        val from = parsed.shows.flatten().minOfOrNull { it.start } ?: 0L
-        val to = parsed.shows.flatten().maxOfOrNull { it.stop } ?: 0L
-        val r = Report(System.currentTimeMillis(), bytes, parsed.channels.size, all, byId, byName, from, to)
-        save(m, parsed.shows, r)
-        map = m; shows = parsed.shows; report = r
+        val allShows = own.shows + (extra?.shows ?: emptyList())
+        val total = allShows.sumOf { it.size }
+        val from = allShows.flatten().minOfOrNull { it.start } ?: 0L
+        val to = allShows.flatten().maxOfOrNull { it.stop } ?: 0L
+        val r = Report(System.currentTimeMillis(), bytes, own.channels.size, total, byId, byName, from, to,
+            byExtra, extra?.channels?.size ?: 0, extraError)
+        save(m, allShows, r)
+        map = m; shows = allShows; report = r
         return r
+    }
+
+    /** Channel lookup of one guide: exact id (lower case) and cleaned id/names. */
+    private class Lookup(g: Guide) {
+        val exact = HashMap<String, Int>()
+        val clean = HashMap<String, Int>()
+        init {
+            g.channels.forEachIndexed { i, ch ->
+                exact.putIfAbsent(ch.id.lowercase(), i)
+                (listOf(ch.id) + ch.names).map(::clean).filter { it.length >= 2 }.forEach { key ->
+                    val old = clean[key]
+                    // the same name twice (several countries): the one with more shows wins
+                    if (old == null || g.shows[i].size > g.shows[old].size) clean[key] = i
+                }
+            }
+        }
+    }
+
+    private fun fetchExtra(): Guide {
+        val c = java.net.URL(EXTRA_URL).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 20_000; c.readTimeout = 60_000
+        c.setRequestProperty("User-Agent", "Couchpotato")
+        try {
+            if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
+            val peek = java.io.BufferedInputStream(c.inputStream)
+            peek.mark(2)
+            val gz = peek.read() == 0x1f && peek.read() == 0x8b
+            peek.reset()
+            return parse(if (gz) GZIPInputStream(peek) else peek)
+        } finally {
+            c.disconnect()
+        }
     }
 
     private class Guide(val channels: List<Channel>, val shows: List<List<Show>>)
@@ -170,7 +212,8 @@ class EpgStore(context: Context) {
         o.put("map", JSONObject().apply { m.forEach { (k, v) -> put(k.toString(), v) } })
         o.put("ch", JSONArray().apply { list.forEach { l -> put(JSONArray().apply { l.forEach { s -> put(JSONArray().put(s.start).put(s.stop).put(s.title)) } }) } })
         o.put("report", JSONObject().put("at", r.loadedAt).put("bytes", r.bytes).put("gc", r.guideChannels).put("shows", r.shows)
-            .put("byId", r.byId).put("byName", r.byName).put("from", r.from).put("to", r.to))
+            .put("byId", r.byId).put("byName", r.byName).put("from", r.from).put("to", r.to)
+            .put("byExtra", r.byExtra).put("xc", r.extraChannels).put("xerr", r.extraError ?: ""))
         val tmp = File(file.path + ".tmp")
         GZIPOutputStream(tmp.outputStream()).bufferedWriter().use { it.write(o.toString()) }
         tmp.renameTo(file)
@@ -183,6 +226,10 @@ class EpgStore(context: Context) {
     }
 
     companion object {
+        /** Backup guide for German channels: epgshare01 (community project, rebuilt daily, ~5 days). */
+        const val EXTRA_URL = "https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz"
+        private const val THIN = 20     // fewer shows than this in the provider's guide = thin
+
         @Volatile private var instance: EpgStore? = null
         fun get(context: Context): EpgStore = instance ?: synchronized(this) {
             instance ?: EpgStore(context.applicationContext).also { it.load(); instance = it }
