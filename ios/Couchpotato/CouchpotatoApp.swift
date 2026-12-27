@@ -14,8 +14,9 @@ struct CouchpotatoApp: App {
                 .tint(Theme.text)
                 .onChange(of: phase) { _, p in
                     if p == .active { Task { await model.becameActive() } }
-                    if p == .background { model.data.flush(); Task { await model.syncNow(quiet: true) } }
+                    if p == .background { model.updateWidget(); model.data.flush(); Task { await model.syncNow(quiet: true) } }
                 }
+                .onOpenURL { model.open($0) }   // AP-4.7 – from the widget
                 .onAppear { ImageStore.shared.providerHost = model.login?.host }
                 .task(id: phase) {
                     // while the app is open: every 30 s ask the TVs in the Wi-Fi (local, no provider request)

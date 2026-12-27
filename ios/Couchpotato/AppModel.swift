@@ -2,6 +2,7 @@ import Combine
 import CryptoKit
 import Foundation
 import SwiftUI
+import WidgetKit
 
 struct Profile: Identifiable, Hashable {
     var id: String
@@ -834,6 +835,29 @@ final class AppModel: ObservableObject {
         play(item, from: start ?? startPosition(item.key), queue: Array(rest))
     }
 
+    // MARK: widget (AP-4.7)
+
+    private var widgetShared: [ContinueShareItem] = []
+
+    /// Hands the first entries of "Weiterschauen" to the Home Screen widget (only when they changed).
+    func updateWidget() {
+        let items = continueWatching.prefix(4).map { e in
+            ContinueShareItem(key: e.item.key, title: e.item.title, subtitle: e.item.subtitle, image: e.item.image,
+                              fraction: (e.fraction * 20).rounded() / 20)
+        }
+        guard items != widgetShared else { return }
+        widgetShared = items
+        ContinueShare.write(items)
+        WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// couchpotato://continue/<key> from the widget.
+    func open(_ url: URL) {
+        guard url.scheme == "couchpotato", url.host == "continue" else { return }
+        let key = url.path.dropFirst().removingPercentEncoding ?? String(url.path.dropFirst())
+        if let e = continueWatching.first(where: { $0.item.key == key }) { resume(e) }
+    }
+
     func resume(_ e: ProgressEntry) {
         if let sid = e.item.seriesId, let series = entry(Entry.series, sid) {
             Task {
@@ -1171,6 +1195,7 @@ final class AppModel: ObservableObject {
 
     func becameActive() async {
         tvBrowser.start(linkKey: household.linkKey)
+        defer { updateWidget() }
         // always fetch on opening: a TV that was just switched off has handed over what it was playing
         if household.linked, Date().timeIntervalSince(household.lastSync ?? .distantPast) > 10 { await syncNow(quiet: true) }
         await checkHandoff()

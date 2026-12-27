@@ -20,8 +20,12 @@ targets:
       - path: Couchpotato
       - path: ../docs/player/trailer.html   # trailer player, shared with the TV apps
         buildPhase: resources
+      - path: Shared                         # AP-4.7 – also in the widget
     dependencies:
       - package: VLCKit
+      - target: CouchpotatoWidgets
+        embed: true
+        codeSign: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: de.koeven.couchpotato
@@ -30,6 +34,7 @@ targets:
         SWIFT_VERSION: "5.0"
         TARGETED_DEVICE_FAMILY: "1"
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Couchpotato/Couchpotato.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         # public values of the household sync (same as in the TV app); the CI sets them from the repo secrets
         CP_SUPABASE_URL: ""
@@ -60,6 +65,38 @@ targets:
         NSBonjourServices: [_couchpotato._tcp]
         CPSupabaseURL: $(CP_SUPABASE_URL)
         CPSupabaseKey: $(CP_SUPABASE_KEY)
+        # AP-4.7 – keychain group shared with the widget; couchpotato:// links from the widget
+        CPKeychainGroup: $(AppIdentifierPrefix)de.koeven.couchpotato.shared
+        CFBundleURLTypes:
+          - CFBundleURLName: de.koeven.couchpotato
+            CFBundleURLSchemes: [couchpotato]
+
+  CouchpotatoWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: CouchpotatoWidgets
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.koeven.couchpotato.widgets
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: CouchpotatoWidgets/CouchpotatoWidgets.entitlements
+    info:
+      path: CouchpotatoWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: Couchpotato
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        CPKeychainGroup: $(AppIdentifierPrefix)de.koeven.couchpotato.shared
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
 
   CouchpotatoTests:
     type: bundle.unit-test

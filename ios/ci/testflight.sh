@@ -56,6 +56,12 @@ if [ ! -f "$WORK/ids.json" ]; then
   exit 33
 fi
 PROFILE_UUID=$(python3 -c "import json;print(json.load(open('$WORK/ids.json'))['uuid'])")
+# AP-4.7 – profile for the widget extension (same certificate; creates the bundle id the first time)
+WIDGET_ID=de.koeven.couchpotato.widgets
+WIDGET_PROFILE="$PROFILE_NAME Widgets"
+python3 ci/asc.py extra "$WORK" "$WIDGET_ID" "$WIDGET_PROFILE" "Couchpotato Widgets" 2>&1 | tee -a "$REPORT"
+[ -f "$WORK/$WIDGET_ID.json" ] || { log "!! Profil für die Widgets konnte nicht erzeugt werden"; exit 34; }
+WIDGET_UUID=$(python3 -c "import json;print(json.load(open('$WORK/$WIDGET_ID.json'))['uuid'])")
 
 openssl x509 -inform DER -in "$WORK/cert.der" -out "$WORK/cert.pem"
 openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" -out "$WORK/sign.p12" -passout pass:ci -legacy >/dev/null 2>&1 \
@@ -71,13 +77,16 @@ security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k ci "$KC" >
 security list-keychains -d user -s "$KC" $(security list-keychains -d user | tr -d '"')
 for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
   mkdir -p "$d" && cp "$WORK/profile.mobileprovision" "$d/$PROFILE_UUID.mobileprovision"
+  cp "$WORK/$WIDGET_ID.mobileprovision" "$d/$WIDGET_UUID.mobileprovision"
 done
 
-python3 - "$PROFILE_NAME" <<'PY'
+python3 - "$PROFILE_NAME" "$WIDGET_PROFILE" <<'PY'
 import sys
 s = open("project.yml").read()
-s = s.replace("CODE_SIGN_STYLE: Automatic",
-              f'CODE_SIGN_STYLE: Manual\n        CODE_SIGN_IDENTITY: "Apple Distribution"\n        PROVISIONING_PROFILE_SPECIFIER: "{sys.argv[1]}"', 1)
+# first target = the app, second = the widget extension
+for name in sys.argv[1:3]:
+    s = s.replace("CODE_SIGN_STYLE: Automatic",
+                  f'CODE_SIGN_STYLE: Manual\n        CODE_SIGN_IDENTITY: "Apple Distribution"\n        PROVISIONING_PROFILE_SPECIFIER: "{name}"', 1)
 open("project.yml", "w").write(s)
 PY
 xcodegen generate 2>&1 | tee -a "$REPORT"
@@ -101,7 +110,7 @@ cat > ExportOptions.plist <<PL
   <key>teamID</key><string>${APPLE_TEAM_ID}</string>
   <key>signingStyle</key><string>manual</string>
   <key>signingCertificate</key><string>Apple Distribution</string>
-  <key>provisioningProfiles</key><dict><key>de.koeven.couchpotato</key><string>${PROFILE_NAME}</string></dict>
+  <key>provisioningProfiles</key><dict><key>de.koeven.couchpotato</key><string>${PROFILE_NAME}</string><key>${WIDGET_ID}</key><string>${WIDGET_PROFILE}</string></dict>
   <key>uploadSymbols</key><true/>
   <key>manageAppVersionAndBuildNumber</key><false/>
 </dict></plist>
