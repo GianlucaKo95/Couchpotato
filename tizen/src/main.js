@@ -14,9 +14,12 @@ import { LiveScreen } from './ui/screens/live.js';
 import { SearchScreen } from './ui/screens/search.js';
 import { SettingsScreen } from './ui/screens/settings.js';
 import { ProfilesScreen } from './ui/screens/profiles.js';
+import { reminders } from './core/reminders.js';
+import { guide } from './core/guide.js';
+import { GuideScreen } from './ui/screens/guide.js';
 
 registerKeys();
-if (CONFIG.version === 'dev' || location.protocol.startsWith('http')) window.__cp = { model, app, player, engine }; // tests in a browser
+if (CONFIG.version === 'dev' || location.protocol.startsWith('http')) window.__cp = { model, app, player, engine, guide, GuideScreen }; // tests in a browser
 app.player = player;
 app.init({
   home: () => new HomeScreen(),
@@ -27,6 +30,12 @@ app.init({
   settings: (p) => new SettingsScreen(p),
   profiles: () => new ProfilesScreen(),
 });
+
+// AP-3.3 – reminders from the TV-Guide (shared with the Fire TV): a note a minute before, switch at the start
+setInterval(() => reminders.check(
+  (r) => app.toast(`In 1 Minute: ${r.title} auf ${r.name}`, 8000),
+  (r) => { if (!model.profile.kid) player.playLive([{ id: r.ch, name: r.name, logo: r.logo || null, cat: r.cat || null }], { id: r.ch, name: r.name, logo: r.logo || null, cat: r.cat || null }, 'Erinnerung'); },
+), 20000);
 
 // switched off, Smart Hub key or another app: like "Return" during playback (Samsung's multitasking rule) –
 // playback stops, the position is saved and handed over to the iPhone
@@ -82,5 +91,3 @@ model.start().then(() => {
 app.openTab('home');
 // got this far: the running code works (boot.js keeps a downloaded version only after this)
 markHealthy();
-// local browser tests only (never on a TV): reach the model from Playwright
-if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.__cp = { model, app, player, engine };

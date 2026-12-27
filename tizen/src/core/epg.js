@@ -2,6 +2,7 @@
 // asked only while plenty of the hourly budget is left.
 import { gate } from './gate.js';
 import { str } from './xtream.js';
+import { guide } from './guide.js';
 
 function text(v) {
   const raw = str(v);
@@ -36,6 +37,8 @@ export class EpgStore {
   constructor() { this.cache = new Map(); }
 
   cached(id) {
+    // the own programme guide first (AP-2.1): no request at all
+    if (guide.has(id)) return guide.showsFor(id).filter((e) => e.stop > Date.now());
     const c = this.cache.get(id);
     if (!c || Date.now() - c.at > 20 * 60e3) return null;
     return c.entries.filter((e) => e.stop > Date.now());

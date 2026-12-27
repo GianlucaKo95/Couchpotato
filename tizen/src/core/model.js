@@ -10,6 +10,7 @@ import { gate } from './gate.js';
 import { recommend } from './recommender.js';
 import { sha256Hex } from './crypto.js';
 import { display, normalize } from './names.js';
+import { guide } from './guide.js';
 
 export const ANIMALS = 12;
 
@@ -127,9 +128,23 @@ export class Model {
     if (c) this.setCatalog(c);
     this.emit();
     if (this.household.linked) this.syncNow(true);
-    this.refreshCatalog(false).then(() => this.fixCategoryNames());
+    this.refreshCatalog(false).then(() => this.fixCategoryNames()).then(() => this.refreshGuide(false));
     setInterval(() => this.household.linked && this.syncNow(true), 10 * 60e3);
-    setInterval(() => this.refreshCatalog(false), 60 * 60e3);
+    setInterval(() => { this.refreshCatalog(false); this.refreshGuide(false); }, 60 * 60e3);
+  }
+
+  /** AP-2.1 – own programme guide: once a day in the background, or by hand (manual). */
+  async refreshGuide(manual) {
+    await guide.ready;
+    try {
+      const r = await guide.refresh(this, { manual, force: manual });
+      if (r) { this.memo.clear(); this.emit(); }
+      return r;
+    } catch (e) {
+      this.guideError = e.message || String(e);
+      this.emit();
+      return null;
+    }
   }
 
   setCatalog(c) {

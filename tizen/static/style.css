@@ -450,3 +450,26 @@ body.kid .backdrop-shade { background: linear-gradient(90deg, rgba(42, 125, 225,
 .upnext .buttons { display: flex; flex-direction: row; flex-wrap: nowrap; }
 .upnext .buttons .btn { margin: 0 16px 0 0; }
 .digit-box { position: absolute; right: 96px; top: 70px; font-size: 110px; font-weight: 600; color: #fff; text-shadow: 0 4px 20px rgba(0, 0, 0, .6); }
+
+/* TV-Guide (AP-2.4) */
+.guide-entry { color: var(--accent); font-weight: 600; }
+.screen.guide { padding: 0 96px; }
+.guide-head { display: flex; align-items: center; margin-top: 6px; }
+.guide-head h1 { font-size: 44px; margin-right: 20px; }
+.guide-head .spacer { flex: 1; }
+.guide-head .pill { margin-left: 14px; }
+.guide-info { height: 96px; margin: 10px 0 6px; }
+.guide-info h2 { font-size: 34px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.guide-info p { font-size: 24px; margin-top: 4px; }
+.guide-grid { position: relative; height: 640px; outline: none; }
+.guide-ruler { position: absolute; left: 0; right: 0; top: 0; height: 34px; }
+.guide-ruler span { position: absolute; top: 0; font-size: 22px; color: var(--muted); }
+.guide-row { position: absolute; left: 0; right: 0; height: 66px; }
+.guide-ch { position: absolute; left: 0; width: 280px; top: 0; height: 66px; line-height: 66px; font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-secondary); }
+.guide-row.cur .guide-ch { color: var(--text); font-weight: 600; }
+.guide-show { position: absolute; top: 0; height: 66px; line-height: 66px; padding: 0 14px; border-radius: 10px; background: rgba(255, 255, 255, .06); font-size: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.guide-show.run { background: rgba(255, 255, 255, .14); }
+.guide-grid.focused .guide-show.sel { background: var(--text); color: var(--bg); box-shadow: 0 0 0 4px var(--accent); }
+.guide-now { position: absolute; top: 34px; bottom: 0; width: 3px; background: var(--accent); }
+.guide-empty { margin-top: 30px; }
+.guide-grid.focused { box-shadow: none !important; outline: none !important; transform: none !important; }

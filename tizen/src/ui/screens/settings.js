@@ -3,6 +3,7 @@ import { SELF_UPDATE, checkForUpdate, runningBuild, resetToInstalled } from '../
 import { h, clear, icon } from '../dom.js';
 import { app, avatar } from '../app.js';
 import * as F from '../focus.js';
+import { guide } from '../../core/guide.js';
 import { model, ANIMALS, PROFILE_COLORS } from '../../core/model.js';
 import { MOVIE, SERIES, LIVE } from '../../core/catalog.js';
 import { XtreamClient, loginFromLink, loginValid } from '../../core/xtream.js';
@@ -123,6 +124,26 @@ export class SettingsScreen {
         action('Jetzt aktualisieren', async () => {
           if (await app.confirm('Katalog neu laden?', 'Das sind 6 Anfragen an deinen Anbieter.', 'Neu laden')) model.refreshCatalog(true);
         }, { fid: 'reload', sub: 'Filme, Serien und Sender neu vom Anbieter holen' })) : null,
+      model.login ? section('Programm (EPG)', ...this.guideLines(),
+        action(guide.busy ? 'Lädt …' : 'Jetzt laden', async () => {
+          if (guide.busy) return;
+          app.toast('Lädt das Programm … das dauert etwa eine Minute');
+          const r = await model.refreshGuide(true);
+          app.toast(r ? 'Programm geladen' : 'Programm laden fehlgeschlagen' + (model.guideError ? ': ' + model.guideError : ''), 5000);
+          app.refresh();
+        }, { fid: 'guide', sub: '2 Anfragen beim Anbieter, dazu die Ersatzquelle epgshare01 – sonst einmal am Tag von selbst' })) : null,
+    ];
+  }
+
+  guideLines() {
+    const r = guide.report;
+    if (!r) return [h('p.muted', null, 'Noch nicht geladen.')];
+    const favs = model.favorites, withGuide = favs.filter((c) => guide.has(c.id)).length;
+    const d = new Date(r.to);
+    return [
+      h('p', null, `Favoriten mit Programm: ${withGuide} von ${favs.length}`),
+      h('p.muted', null, `Sender mit Programm: ${r.byId + r.byName + r.byExtra} (Anbieter: ${r.byId} über die Kennung, ${r.byName} über den Namen · Ersatzquelle: ${r.byExtra})`),
+      h('p.muted', null, `${r.shows.toLocaleString('de-DE')} Sendungen bis ${d.getDate()}.${d.getMonth() + 1}. · geladen ${when(r.at)}` + (r.xerr ? ` · Ersatzquelle nicht erreichbar (${r.xerr})` : '')),
     ];
   }
 
