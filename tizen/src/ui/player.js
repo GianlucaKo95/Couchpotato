@@ -2,6 +2,7 @@
 // left/right seek (10 s, faster when held), up/down and P+/P- zap on live TV.
 import { h, clear, icon, clock } from './dom.js';
 import { learnedIntro, observeIntro, FIXED_JUMP_MS } from '../core/intro.js';
+import { fetchSubtitles, cueAt } from '../core/subtitles.js';
 import { K } from './keys.js';
 import * as F from './focus.js';
 import { app } from './app.js';
@@ -25,7 +26,7 @@ class Player {
     const url = model.streamURL(item);
     if (!url) { app.toast('Zum Abspielen braucht es den IPTV-Zugang (Einstellungen).'); return; }
     this.begin('vod');
-    this.item = item;
+    this.item = item; this.extCues = null;
     this.queue = queue.slice();
     this.lastSave = 0;
     this.time = start;
@@ -64,11 +65,15 @@ class Player {
     this.el = h('div.player-ui');
     document.body.appendChild(this.el);
     F.setLayer(this.el);
-    engine.on('time', (t) => { this.time = t; if (t > 0) this.reconnects = 0; this.tick(); });
+    engine.on('time', (t) => {
+      this.time = t; if (t > 0) this.reconnects = 0;
+      if (this.extCues && this.subs) { const c = cueAt(this.extCues, t); if (this.subs.textContent !== c) this.subs.textContent = c; }
+      this.tick();
+    });
     engine.on('buffering', (b) => this.el && this.el.classList.toggle('buffering', b));
     engine.on('ended', () => this.ended());
     engine.on('error', (e) => this.failed(e));
-    engine.on('subtitle', (text) => this.showSubtitle(text));
+    engine.on('subtitle', (text) => { if (!this.extCues) this.showSubtitle(text); });
     engine.setFit(local.get('pref.fit', 'fit'));
     clearInterval(this.watchTimer);
     this.watchTimer = setInterval(() => this.countWatchTime(), 30000);
@@ -182,7 +187,7 @@ class Player {
     this.hideUpNext();
     this.save(true);
     const url = model.streamURL(next);
-    this.item = next;
+    this.item = next; this.extCues = null;
     this.time = 0;
     this.lastSave = 0;
     this.renderVod();
@@ -380,8 +385,29 @@ class Player {
       h('h2', null, 'Ton & Untertitel'),
       h('div.cols', null,
         h('div.col', null, h('h3', null, 'Tonspur'), audio.length ? audio.map((t) => opt(t.label, t.index === curA, () => pick('AUDIO', t.index))) : h('p.muted', null, 'Nur eine Tonspur')),
-        h('div.col', null, h('h3', null, 'Untertitel'), opt('Aus', curT < 0, () => pick('TEXT', -1)), text.map((t) => opt(t.label, t.index === curT, () => pick('TEXT', t.index))))),
+        h('div.col', null, h('h3', null, 'Untertitel'), opt('Aus', curT < 0 && !this.extCues, () => { this.extCues = null; this.showSubtitle(''); pick('TEXT', -1); }),
+          text.map((t) => opt(t.label, t.index === curT && !this.extCues, () => { this.extCues = null; pick('TEXT', t.index); })),
+          this.extCues ? opt('OpenSubtitles', true, () => d.close()) : null,
+          // AP-4.1 – only when asked: costs one of the daily downloads
+          this.mode === 'vod' ? opt('Untertitel suchen (OpenSubtitles)', false, () => { d.close(); this.loadOpenSubtitles(); }) : null)),
     ], { cls: 'panel-right' });
+  }
+
+  async loadOpenSubtitles() {
+    const item = this.item;
+    if (!item) return;
+    const pref = local.get('pref.textLang.' + model.profile.id);
+    const lang = pref && pref !== 'off' ? String(pref).slice(0, 2).toLowerCase() : 'de';
+    app.toast('Suche Untertitel …');
+    try {
+      const r = await fetchSubtitles(item, lang);
+      if (this.item !== item) return;
+      engine.selectTrack('TEXT', -1);   // the stream's own off, ours on
+      this.extCues = r.cues;
+      app.toast('Untertitel geladen' + (r.name ? ' · ' + r.name : ''));
+    } catch (e) {
+      app.toast(e.message || 'Keine Untertitel gefunden');
+    }
   }
 
   /** Live TV: ▶ opens picture format and audio/subtitles (VOD has them as buttons). */
