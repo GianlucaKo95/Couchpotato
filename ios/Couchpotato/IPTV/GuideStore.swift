@@ -17,7 +17,7 @@ final class GuideStore: ObservableObject {
     /// Reads the stored guide again (after the Apple TV wrote its own).
     func reloadFromDisk() { read() }
 
-    static var fileURL: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("guide.json.gz") }
+    nonisolated static var fileURL: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("guide.json.gz") }
 
     private var file: URL { FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("guide.json.gz") }
 
