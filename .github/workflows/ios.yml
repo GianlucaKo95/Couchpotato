@@ -13,9 +13,13 @@ on:
         description: "Zu TestFlight hochladen"
         type: boolean
         default: false
+      screens:
+        description: "Apple-TV-Screenshots (Simulator, Beispieldaten) → Branch tvos-screens"
+        type: boolean
+        default: false
 
 concurrency:
-  group: ios-${{ inputs.testflight && 'testflight' || 'build' }}
+  group: ios-${{ inputs.testflight && 'testflight' || inputs.screens && 'screens' || 'build' }}
   cancel-in-progress: ${{ !inputs.testflight }}
 
 permissions:
@@ -43,7 +47,25 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          if [ "${{ inputs.testflight }}" = "true" ]; then ios/ci/testflight.sh; else ios/ci/build.sh; fi
+          if [ "${{ inputs.testflight }}" = "true" ]; then ios/ci/testflight.sh
+          elif [ "${{ inputs.screens }}" = "true" ]; then ios/ci/tv-screens.sh
+          else ios/ci/build.sh; fi
+
+      - name: Screenshots veröffentlichen
+        if: always() && inputs.screens
+        run: |
+          mkdir -p /tmp/shots && cp ios/screens/*.png /tmp/shots/ 2>/dev/null || true
+          cp ios/report.txt /tmp/shots/report.txt 2>/dev/null || true
+          git config user.name "couchpotato-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git stash -u -q || true
+          git checkout -q --orphan tvos-screens
+          git rm -rf -q . >/dev/null 2>&1 || true
+          cp /tmp/shots/* . 2>/dev/null || true
+          git add -A
+          git commit -q -m "Apple-TV-Screens ${GITHUB_SHA}" || true
+          git push -f origin tvos-screens
+          git checkout -q -f ${GITHUB_SHA}
 
       - name: Bericht veröffentlichen
         if: always()
