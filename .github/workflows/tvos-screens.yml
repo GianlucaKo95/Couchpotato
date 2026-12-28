@@ -1,0 +1,36 @@
+name: Apple TV Screens
+
+# Screenshots of the Apple TV app in the simulator with sample data. Run by hand; the pictures land
+# on the branch "tvos-screens".
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  screens:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Screenshots
+        id: shots
+        continue-on-error: true
+        run: ios/ci/tv-screens.sh
+      - name: Veröffentlichen
+        if: always()
+        run: |
+          mkdir -p /tmp/out && cp ios/screens/*.png /tmp/out/ 2>/dev/null || true
+          cp ios/report.txt /tmp/out/report.txt 2>/dev/null || true
+          git config user.name "couchpotato-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git checkout --orphan tvos-screens
+          git rm -rf . >/dev/null 2>&1 || true
+          cp /tmp/out/* . 2>/dev/null || true
+          git add -A
+          git commit -q -m "Apple-TV-Screens ${GITHUB_SHA}" || true
+          git push -f origin tvos-screens
+      - name: Ergebnis
+        if: steps.shots.outcome == 'failure'
+        run: exit 1

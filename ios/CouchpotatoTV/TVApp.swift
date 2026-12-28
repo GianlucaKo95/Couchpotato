@@ -17,7 +17,12 @@ struct CouchpotatoTVApp: App {
                     if p == .active { Task { await model.becameActive() } }
                     if p == .background { model.data.flush(); Task { await model.syncNow(quiet: true) } }
                 }
-                .onAppear { ImageStore.shared.providerHost = model.login?.host }
+                .onAppear {
+                    ImageStore.shared.providerHost = model.login?.host
+                    #if DEBUG
+                    if TVScreenshots.screen != nil { TVScreenshots.install(model) }
+                    #endif
+                }
                 .onChange(of: model.login) { _, l in ImageStore.shared.providerHost = l?.host }
                 .task(id: phase) {
                     // like on the iPhone: the household every 2 minutes while the app is open

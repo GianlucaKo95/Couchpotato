@@ -42,6 +42,20 @@ struct TVShell: View {
             if tab != .start { tab = .start }
         }
         .task { await model.refreshCatalog(force: false, background: true) }
+        .onAppear {
+            #if DEBUG
+            switch TVScreenshots.screen {
+            case "live": tab = .live
+            case "movies": tab = .movies
+            case "series": tab = .series
+            case "settings": tab = .settings
+            case "guide": tab = .live; path.append(TVRoute.guide)
+            case "detail": if let e = model.newest(Entry.movie).first { path.append(e) }
+            case "profiles": path.append(TVRoute.profiles)
+            default: break
+            }
+            #endif
+        }
     }
 }
 

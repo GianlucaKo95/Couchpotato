@@ -347,6 +347,11 @@ final class AppModel: ObservableObject {
 
     // MARK: categories & titles
 
+    #if DEBUG
+    /// Screenshots in the simulator only: sample titles instead of a provider (see TVScreenshots).
+    func installSampleCatalog(_ c: Catalog) { catalog = c; memo = [:]; demo = true }
+    #endif
+
     func categories(_ kind: Character) -> [LiveCategory] {
         if kind == Entry.live && demoOnly { return DemoSource.categories }
         return memoized("cats\(kind)") {
