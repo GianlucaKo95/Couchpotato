@@ -45,6 +45,8 @@ struct TVLive: View {
             previewColumn
         }
         .padding(.horizontal, TV.pad).padding(.top, 20)
+        // Menu in the channel list: back to the group first
+        .onExitCommand(perform: inChannels ? { inChannels = false; focusedGroup = category } : nil)
         .onDisappear { preview.stop(); playing = nil }
         .onChange(of: model.liveFullscreen) { _, full in if full { preview.stop(); playing = nil } }
         .task { await guide.refresh(from: model.orderedTVs.first) }

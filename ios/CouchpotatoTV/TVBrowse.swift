@@ -66,5 +66,7 @@ struct TVBrowse: View {
             .focusSection()
         }
         .padding(.leading, TV.pad).padding(.top, 20)
+        // Menu in the covers: back to the category first
+        .onExitCommand(perform: inGrid ? { inGrid = false; focusedCat = category ?? model.categories(kind).first?.id } : nil)
     }
 }

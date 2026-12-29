@@ -10,11 +10,12 @@ struct TVShell: View {
     @EnvironmentObject private var model: AppModel
     @State private var tab: TVTab = .start
     @State private var path = NavigationPath()
+    @FocusState private var barFocus: TVTab?
 
     var body: some View {
         NavigationStack(path: $path) {
             VStack(alignment: .leading, spacing: 0) {
-                TVTopBar(tab: $tab)
+                TVTopBar(tab: $tab, barFocus: $barFocus)
                 Group {
                     switch tab {
                     case .start: if model.profile.kid { TVKidsHome() } else { TVHome() }
@@ -37,10 +38,12 @@ struct TVShell: View {
             }
             .toolbar(.hidden, for: .navigationBar)
         }
-        .onExitCommand {
-            // Menu on a tab other than Start goes back to Start first (like Back on Fire TV)
-            if tab != .start { tab = .start }
-        }
+        // a shortcut up: Menu first jumps into the top bar (on the active tab), then from another tab
+        // to Start; only on Start in the bar it leaves the app (the system handles it then)
+        .onExitCommand(perform: path.isEmpty && !(barFocus != nil && tab == .start) ? {
+            if barFocus == nil { barFocus = tab }
+            else { tab = .start; barFocus = .start }
+        } : nil)
         .task { await model.refreshCatalog(force: false, background: true) }
         .onAppear {
             #if DEBUG
@@ -62,15 +65,16 @@ struct TVShell: View {
 struct TVTopBar: View {
     @EnvironmentObject private var model: AppModel
     @Binding var tab: TVTab
+    var barFocus: FocusState<TVTab?>.Binding
 
     var body: some View {
         HStack(spacing: 18) {
             Image("Logo").resizable().scaledToFit().frame(height: 56)
             Spacer().frame(width: 18)
-            TVPill(label: "Start", selected: tab == .start) { tab = .start }
-            TVPill(label: "Live-TV", selected: tab == .live) { tab = .live }
-            TVPill(label: "Filme", selected: tab == .movies) { tab = .movies }
-            TVPill(label: "Serien", selected: tab == .series) { tab = .series }
+            TVPill(label: "Start", selected: tab == .start) { tab = .start }.focused(barFocus, equals: .start)
+            TVPill(label: "Live-TV", selected: tab == .live) { tab = .live }.focused(barFocus, equals: .live)
+            TVPill(label: "Filme", selected: tab == .movies) { tab = .movies }.focused(barFocus, equals: .movies)
+            TVPill(label: "Serien", selected: tab == .series) { tab = .series }.focused(barFocus, equals: .series)
             if model.loadingCatalog {
                 Text("Lädt …").font(.system(size: 22)).foregroundStyle(Theme.faint)
             }
@@ -83,13 +87,14 @@ struct TVTopBar: View {
                 }
             }
             .buttonStyle(TVPlain())
-            TVRoundIcon(icon: "magnifyingglass", selected: tab == .search) { tab = .search }
+            TVRoundIcon(icon: "magnifyingglass", selected: tab == .search) { tab = .search }.focused(barFocus, equals: .search)
             TVRoundIcon(icon: "gearshape", selected: tab == .settings) {
                 // in a kids profile only with the parents' PIN
                 if model.profile.kid && ParentPin.isSet {
                     model.pinRequest = PinRequest(title: "Eltern-PIN für die Einstellungen", setNew: false) { tab = .settings }
                 } else { tab = .settings }
             }
+            .focused(barFocus, equals: .settings)
             TVClock().padding(.leading, 12)
         }
         .padding(.horizontal, TV.pad).padding(.top, 40).padding(.bottom, 10)
