@@ -253,6 +253,19 @@ class App {
     if (s && s.onKey && s.onKey(code)) { ev.preventDefault(); return; }
     if (code === K.BACK) {
       ev.preventDefault();
+      // a shortcut up: on a tab, Back first goes from the titles to their category, then into the
+      // top bar (on its active tab) – only from there it leaves the tab or the app, like on Fire TV
+      const el = F.focused();
+      if (this.stack.length <= 1 && el && !this.topbar.contains(el)) {
+        const zone = el.closest('[data-zone]');
+        if (zone && zone.dataset.zone === 'content' && F.focusZoneOf('side', this.main)) return;
+        const tab = F.candidates(this.topbar).find((c) => c.dataset.fid === 'tab-' + this.tab) || F.candidates(this.topbar)[0];
+        if (tab) {
+          if (this.tab === 'home') { const sc = this.main.querySelector('.home-scroll'); if (sc) sc.scrollTop = 0; }
+          F.focus(tab);
+          return;
+        }
+      }
       if (!this.pop()) {
         if (this.tab !== 'home') this.openTab('home');
         else this.confirm('Couchpotato beenden?', null, 'Beenden').then((yes) => yes && exitApp());

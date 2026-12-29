@@ -60,11 +60,13 @@ fun TopBar(
     activeIcon: String? = null,               // "search" / "settings"
     onStart: (() -> Unit)? = null,            // home overrides this (scroll to top)
     activeFocus: androidx.compose.ui.focus.FocusRequester? = null,   // a screen's way up into the bar
+    onBarFocus: ((Boolean) -> Unit)? = null,  // whether something in the bar has the focus (Back shortcut)
 ) {
     val nav = LocalNav.current
     Row(
         Modifier
             .fillMaxWidth()
+            .then(if (onBarFocus != null) Modifier.onFocusChanged { onBarFocus(it.hasFocus) } else Modifier)
             .padding(start = ScreenPadding, end = ScreenPadding, top = 20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

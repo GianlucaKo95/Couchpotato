@@ -87,6 +87,8 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val guide = remember { de.koeven.couchpotato.data.EpgStore.get(context) }
     var reminderTick by remember { mutableStateOf(0) }
+    val barFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var barHasFocus by remember { mutableStateOf(false) }
     // a new guide or the next quarter hour: "Heute live" again
     val guideStamp = guide.loadedAt + state.nowPlaying.size + System.currentTimeMillis() / 900_000L
     val follows = de.koeven.couchpotato.data.Follows.all(context)
@@ -224,7 +226,14 @@ fun HomeScreen(
         showContentTabs = state.configured,
         status = if (state.loading) "aktualisiere …" else null,
         onStart = { scope.launch { listState.animateScrollToItem(0) } },
+        activeFocus = barFocus,
+        onBarFocus = { barHasFocus = it },
     )
+    // a shortcut up: Back in the rows jumps to the top and into the bar (on "Start")
+    androidx.activity.compose.BackHandler(enabled = !barHasFocus) {
+        scope.launch { listState.scrollToItem(0) }
+        runCatching { barFocus.requestFocus() }
+    }
     // the same picture on several "Weiterschauen" tiles from other apps is the app's logo, not a scene
     val sharedPictures = remember(state.continueWatching) {
         state.continueWatching.mapNotNull {

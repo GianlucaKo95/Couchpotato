@@ -243,6 +243,11 @@ fun BrowseScreen(
 
     // two focus zones under the top bar: categories (locked while editing) and titles – FocusZones.kt
     val zones = rememberFocusZones()
+    // … and Back in the categories: into the top bar (only from there it leaves the tab)
+    var barHasFocus by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = !contentHasFocus && !barHasFocus && !editing && movingId == null) {
+        runCatching { zones.bar.requestFocus() }
+    }
     val editPill = remember { FocusRequester() }
 
     // Live TV: a channel you stay on for a second starts in the preview by itself (not for kids:
@@ -277,6 +282,7 @@ fun BrowseScreen(
     }
     Column(Modifier.fillMaxSize()) {
         TopBar(
+            onBarFocus = { barHasFocus = it },
             activeFocus = zones.bar,
             active = when (kind) {
                 SearchEntry.KIND_MOVIE -> NavTab.Movies

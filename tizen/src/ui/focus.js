@@ -38,6 +38,17 @@ export function focus(el, opts = {}) {
   el.dispatchEvent(new CustomEvent('focused'));
 }
 
+/** Focuses the element last focused in a zone (data-zone=name) of the layer, or its first one. */
+export function focusZoneOf(name, root = layer) {
+  const zone = root && root.querySelector('[data-zone^="' + name + '"]');   // "side" also finds "side-m"
+  if (!zone) return null;
+  const list = candidates(zone);
+  const fid = zoneMemory.get(zone.dataset.zone);
+  const el = (fid && list.find((x) => x.dataset.fid === fid)) || zone.querySelector('.focusable.selected') || list[0];
+  if (el) focus(el);
+  return el || null;
+}
+
 /** Focuses the element with this data-fid, or the first focusable. */
 export function restore(fid, root = layer) {
   const list = candidates(root);
