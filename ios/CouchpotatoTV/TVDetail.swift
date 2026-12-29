@@ -110,11 +110,12 @@ struct TVDetail: View {
                     }
                     .frame(width: 360, height: 203)
                     .overlay(alignment: .bottom) { if let p, p.fraction > 0 { TVProgressLine(fraction: p.fraction) } }
-                    .tvFocusFrame(f)
+                    .tvFocusFrame(f, zoom: false)
                     Text("\(e.number). \(e.title)").font(.system(size: 22, weight: f ? .semibold : .regular)).foregroundStyle(f ? Theme.text : Theme.muted)
                         .lineLimit(2).frame(width: 360, alignment: .leading)
                     if e.duration > 0 { Text("\(e.duration / 60) Min.").font(.system(size: 19)).foregroundStyle(Theme.faint) }
                 }
+                .tvLift(f)
             }
         }
         .buttonStyle(TVPlain())

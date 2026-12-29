@@ -12,6 +12,8 @@ struct TVLive: View {
     @State private var newListFor: LiveChannel?
     @State private var renameFor: LiveChannel?
     @State private var text = ""
+    @FocusState private var focusedGroup: String?
+    @State private var inChannels = false
 
     private struct Group_: Identifiable { let id: String; let name: String }
 
@@ -85,7 +87,7 @@ struct TVLive: View {
                 .padding(.bottom, 10)
                 ForEach(groups) { g in
                     Button { category = g.id } label: {
-                        Focused(onFocus: { category = g.id }) { f in
+                        Focused(onFocus: { groupFocused(g.id) }) { f in
                             Text(g.name).font(.system(size: 26, weight: category == g.id ? .semibold : .regular)).lineLimit(1)
                                 .foregroundStyle(f ? Theme.onAccent : category == g.id ? Theme.text : Theme.muted)
                                 .padding(.horizontal, 22).padding(.vertical, 14)
@@ -94,11 +96,23 @@ struct TVLive: View {
                         }
                     }
                     .buttonStyle(TVPlain())
+                    .focused($focusedGroup, equals: g.id)
                 }
             }
             .padding(.vertical, 10)
         }
         .focusSection()
+    }
+
+    /// Back from the channel list, focus goes to the group being looked at.
+    private func groupFocused(_ id: String) {
+        if inChannels && id != category {
+            inChannels = false
+            focusedGroup = category
+            return
+        }
+        inChannels = false
+        category = id
     }
 
     private var channelColumn: some View {
@@ -114,7 +128,7 @@ struct TVLive: View {
                         preview.stop(); playing = nil
                         model.startLive(list, at: c, category: groupName, fullscreen: true)
                     } label: {
-                        Focused(onFocus: { focusedChannel = c }) { f in
+                        Focused(onFocus: { focusedChannel = c; inChannels = true }) { f in
                             HStack(spacing: 18) {
                                 Text("\(i + 1)").font(.system(size: 22, weight: .medium).monospacedDigit()).frame(width: 52, alignment: .trailing).opacity(0.6)
                                 ChannelLogo(channel: c, size: 64)

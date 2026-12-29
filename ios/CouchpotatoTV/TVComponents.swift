@@ -30,13 +30,22 @@ struct Focused<Content: View>: View {
 }
 
 extension View {
-    /// The focus frame of the tiles.
-    func tvFocusFrame(_ focused: Bool, radius: CGFloat = TV.radius) -> some View {
+    /// The focus frame of the tiles. `zoom: false` when the whole tile (picture + title) zooms with
+    /// `tvLift`, so the frame never covers the title under it.
+    func tvFocusFrame(_ focused: Bool, radius: CGFloat = TV.radius, zoom: Bool = true) -> some View {
         self
             .clipShape(RoundedRectangle(cornerRadius: radius))
             .overlay(RoundedRectangle(cornerRadius: radius).stroke(focused ? Theme.accent : .clear, lineWidth: 5))
-            .scaleEffect(focused ? 1.06 : 1)
+            .scaleEffect(zoom && focused ? 1.06 : 1)
             .shadow(color: .black.opacity(focused ? 0.5 : 0), radius: 18, y: 8)
+            .animation(.easeOut(duration: 0.15), value: focused)
+    }
+
+    /// Zooms a whole tile (picture and the title below it) and draws it above its neighbours.
+    func tvLift(_ focused: Bool) -> some View {
+        self
+            .scaleEffect(focused ? 1.06 : 1, anchor: .top)
+            .zIndex(focused ? 1 : 0)
             .animation(.easeOut(duration: 0.15), value: focused)
     }
 }
@@ -147,10 +156,11 @@ struct TVPosterTile: View {
                         Theme.surface.overlay(Text(entry.name).font(.system(size: 22, weight: .semibold)).foregroundStyle(Theme.muted).multilineTextAlignment(.center).padding(12))
                     }
                     .frame(width: TV.poster.width, height: TV.poster.height)
-                    .tvFocusFrame(f)
+                    .tvFocusFrame(f, zoom: false)
                     Text(entry.name).font(.system(size: 22, weight: f ? .semibold : .regular))
                         .foregroundStyle(f ? Theme.text : Theme.muted).lineLimit(1).frame(width: TV.poster.width, alignment: .leading)
                 }
+                .tvLift(f)
             }
         }
         .buttonStyle(TVPlain())
@@ -190,13 +200,14 @@ struct TVContinueTile: View {
                                     .background(Theme.accent, in: Capsule()).foregroundStyle(Theme.onAccent).padding(10)
                             }
                         }
-                        .tvFocusFrame(f)
+                        .tvFocusFrame(f, zoom: false)
                     Text(entry.item.title).font(.system(size: 22, weight: f ? .semibold : .regular))
                         .foregroundStyle(f ? Theme.text : Theme.muted).lineLimit(1).frame(width: TV.wide.width, alignment: .leading)
                     if let s = entry.item.subtitle {
                         Text(s).font(.system(size: 19)).foregroundStyle(Theme.faint).lineLimit(1).frame(width: TV.wide.width, alignment: .leading)
                     }
                 }
+                .tvLift(f)
             }
         }
         .buttonStyle(TVPlain())
@@ -222,11 +233,12 @@ struct TVChannelTile: View {
                         .padding(28)
                     }
                     .frame(width: TV.channel.width, height: TV.channel.height)
-                    .tvFocusFrame(f)
+                    .tvFocusFrame(f, zoom: false)
                     Text(channel.name).font(.system(size: 22, weight: f ? .semibold : .regular))
                         .foregroundStyle(f ? Theme.text : Theme.muted).lineLimit(1).frame(width: TV.channel.width, alignment: .leading)
                     if let now { Text(now).font(.system(size: 19)).foregroundStyle(Theme.faint).lineLimit(1).frame(width: TV.channel.width, alignment: .leading) }
                 }
+                .tvLift(f)
             }
         }
         .buttonStyle(TVPlain())

@@ -5,8 +5,23 @@ struct TVBrowse: View {
     @EnvironmentObject private var model: AppModel
     let kind: Character
     @State private var category: String?
+    @FocusState private var focusedCat: String?
+    @State private var inGrid = false
 
     private let columns = [GridItem(.adaptive(minimum: TV.poster.width, maximum: TV.poster.width), spacing: TV.gap, alignment: .top)]
+
+    /// Coming back from the covers, focus goes to the category being looked at – not the one the
+    /// focus engine happens to land on (usually the top one).
+    private func catFocused(_ id: String, first: String?) {
+        let current = category ?? first
+        if inGrid, let current, id != current {
+            inGrid = false
+            focusedCat = current
+            return
+        }
+        inGrid = false
+        category = id
+    }
 
     var body: some View {
         let cats = model.categories(kind)
@@ -15,7 +30,7 @@ struct TVBrowse: View {
                 LazyVStack(alignment: .leading, spacing: 4) {
                     ForEach(cats) { c in
                         Button { category = c.id } label: {
-                            Focused(onFocus: { category = c.id }) { f in
+                            Focused(onFocus: { catFocused(c.id, first: cats.first?.id) }) { f in
                                 Text(c.name).font(.system(size: 26, weight: category == c.id ? .semibold : .regular)).lineLimit(1)
                                     .foregroundStyle(f ? Theme.onAccent : category == c.id ? Theme.text : Theme.muted)
                                     .padding(.horizontal, 22).padding(.vertical, 14)
@@ -24,6 +39,7 @@ struct TVBrowse: View {
                             }
                         }
                         .buttonStyle(TVPlain())
+                        .focused($focusedCat, equals: c.id)
                     }
                 }
                 .padding(.vertical, 10)
@@ -37,7 +53,7 @@ struct TVBrowse: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("\(cat.name) · \(titles.count)").font(.system(size: 26, weight: .medium)).foregroundStyle(Theme.muted)
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 40) {
-                            ForEach(titles) { e in TVPosterTile(entry: e) }
+                            ForEach(titles) { e in TVPosterTile(entry: e, onFocus: { _ in inGrid = true }) }
                         }
                     }
                     .padding(.vertical, 20).padding(.trailing, TV.pad)
