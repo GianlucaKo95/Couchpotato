@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+
 package de.koeven.couchpotato.ui
 
 import androidx.compose.foundation.border
@@ -292,7 +294,18 @@ fun BrowseScreen(
         ) {
             // ---------------- categories ----------------
             // while editing, focus can't leave the list (neither into the top bar nor to the titles)
-            Column(Modifier.width(250.dp).focusZone(zones, locked = editing, requester = zones.side)) {
+            Column(
+                Modifier.width(250.dp)
+                    // coming back from the titles: to the category being looked at, not the top one
+                    .focusProperties {
+                        enter = {
+                            val key = "$kind-$selectedId"
+                            val shown = catListState.layoutInfo.visibleItemsInfo.any { it.key == key }
+                            if (!editing && shown) selectedId?.let { catFocus[it] } ?: FocusRequester.Default else FocusRequester.Default
+                        }
+                    }
+                    .focusZone(zones, locked = editing, requester = zones.side),
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         "Kategorien",

@@ -257,11 +257,17 @@ fun PosterCard(
                 }
             }
         }
+        // the grown poster reaches below its own box – the title moves down with it, so the gold
+        // frame never covers it (growth downwards = height × (scale − 1) / 2)
+        val grow = if (big) DesignTv.focusScaleGrid - 1f else DesignTv.focusScale - 1f
+        val drop by androidx.compose.animation.core.animateDpAsState(
+            if (focused) width * 1.5f * grow / 2f else 0.dp, label = "caption",
+        )
         CaptionText(
             text = title,
             focused = focused,
             color = if (focused) CpColors.Text else CpColors.TextMuted,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 6.dp + drop),
         )
     }
 }
