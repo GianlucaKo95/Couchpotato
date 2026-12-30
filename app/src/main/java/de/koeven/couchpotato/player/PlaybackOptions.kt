@@ -41,10 +41,13 @@ object PlaybackOptions {
                 else -> return DefaultLoadControl()
             }
         } else {
+            // the read-ahead lives in the app's memory: never more than a third of what the stick allows
+            val cap = (Runtime.getRuntime().maxMemory() / 3).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+            val mb = 1024 * 1024
             when (vodBuffer(c)) {
-                1 -> b.setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).setTargetBufferBytes(32 * 1024 * 1024)
-                2 -> b.setBufferDurationsMs(60_000, 300_000, 2_500, 5_000).setTargetBufferBytes(128 * 1024 * 1024)
-                else -> b.setBufferDurationsMs(30_000, 180_000, 2_500, 5_000).setTargetBufferBytes(64 * 1024 * 1024)
+                1 -> b.setBufferDurationsMs(20_000, 60_000, 2_500, 5_000).setTargetBufferBytes(minOf(32 * mb, cap))
+                2 -> b.setBufferDurationsMs(60_000, 900_000, 2_500, 5_000).setTargetBufferBytes(minOf(256 * mb, cap))
+                else -> b.setBufferDurationsMs(30_000, 600_000, 2_500, 5_000).setTargetBufferBytes(minOf(128 * mb, cap))
             }
             b.setPrioritizeTimeOverSizeThresholds(false)
         }

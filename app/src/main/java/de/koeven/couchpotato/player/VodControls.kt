@@ -166,6 +166,9 @@ internal class VodControls(private val a: PlayerActivity, root: FrameLayout) {
         bar.invalidate()
         val shown = scrubPos ?: player.currentPosition
         remaining.text = if (dur > 0) "−" + fmt(dur - shown) else fmt(shown)
+        // paused: how far ahead it has loaded (grows while you wait)
+        val ahead = player.bufferedPosition - player.currentPosition
+        if (!player.playWhenReady && scrubPos == null && ahead > 1_000) remaining.text = "${remaining.text}  ·  ${fmt(ahead)} geladen"
         setButton(playBtn, if (player.playWhenReady) R.drawable.ic_pl_pause else R.drawable.ic_pl_play,
             if (player.playWhenReady) "Pause" else "Abspielen")
         nextBtn.visibility = if (episode && a.items.getOrNull(player.currentMediaItemIndex + 1) != null) View.VISIBLE else View.GONE
@@ -414,9 +417,9 @@ internal class VodControls(private val a: PlayerActivity, root: FrameLayout) {
             val cy = height - dp(18).toFloat()
             val h = if (isFocused) dp(8).toFloat() else dp(5).toFloat()
             fun x(ms: Long) = if (duration <= 0) left else left + (right - left) * (ms.coerceIn(0, duration).toFloat() / duration)
-            paint.color = 0x4DFFFFFF
+            paint.color = 0x33FFFFFF
             r.set(left, cy - h / 2, right, cy + h / 2); canvas.drawRoundRect(r, h, h, paint)
-            paint.color = 0x80FFFFFF.toInt()
+            paint.color = 0xB3FFFFFF.toInt()     // already loaded – clearly visible, like YouTube
             r.set(left, cy - h / 2, x(buffered), cy + h / 2); canvas.drawRoundRect(r, h, h, paint)
             val shown = scrub ?: position
             paint.color = ACCENT
