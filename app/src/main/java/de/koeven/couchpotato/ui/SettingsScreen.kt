@@ -248,13 +248,21 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
 // Sections
 // =====================================================================================
 
-/** Scrolls a focused row just into view, like a phone – nothing moves while it is already visible. */
+/**
+ * Scrolls a focused row into view only when it is not fully visible – nothing moves while it is.
+ * When it has to move, it moves a bit further, so the heading and text above a row (moving up) or
+ * the note below it (moving down) come along; at the top of a page you see its heading again.
+ */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 private val MinimalScroll = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
-    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float = when {
-        offset >= 0f && offset + size <= containerSize -> 0f
-        offset < 0f || size > containerSize -> offset
-        else -> offset + size - containerSize
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        val room = (containerSize - size).coerceAtLeast(0f)
+        return when {
+            offset >= 0f && offset + size <= containerSize -> 0f
+            size > containerSize -> offset
+            offset < 0f -> offset - room * 0.45f                       // up: row ends up a bit below the middle
+            else -> offset + size - containerSize + room * 0.3f         // down: some space below the row
+        }
     }
 }
 
