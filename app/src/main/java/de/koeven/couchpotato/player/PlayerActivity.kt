@@ -479,13 +479,20 @@ class PlayerActivity : Activity() {
         super.onPause()
     }
 
+    private var stoppedAt = 0L
+
     override fun onStart() {
         super.onStart()
+        // back within seconds (the boot guard brought us back): just go on playing
+        if (stoppedAt > 0 && android.os.SystemClock.elapsedRealtime() - stoppedAt < 15_000L && !isLive && ::player.isInitialized)
+            player.playWhenReady = true
+        stoppedAt = 0L
         handler.postDelayed(saveTask, SAVE_INTERVAL_MS)
         if (isLive && ::live.isInitialized) live.resume()
     }
 
     override fun onStop() {
+        stoppedAt = android.os.SystemClock.elapsedRealtime()
         handler.removeCallbacks(saveTask)
         saveCurrent()
         handOver()

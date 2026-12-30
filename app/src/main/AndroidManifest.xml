@@ -84,7 +84,10 @@
             android:name=".player.PlayerActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|uiMode"
             android:exported="false"
+            android:taskAffinity="de.koeven.couchpotato.player"
             android:screenOrientation="landscape" />
+        <!-- the player has its own task: a Home from the launcher tools (HomeOnFire, Launcher Manager)
+             right after the stick booted no longer closes the film – see MainActivity.isBootHijack -->
         <!-- TEST: reads what other apps report while playing (permission granted once via adb) -->
         <service
             android:name=".data.MediaWatcher"

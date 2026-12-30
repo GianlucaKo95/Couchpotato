@@ -10,6 +10,14 @@ import org.json.JSONArray
 object Playback {
     const val EXTRA_ITEMS = "items"
     const val EXTRA_INDEX = "index"
+    /** "launch:" key of our own player (not an app package, never shown as an app). */
+    const val PLAYER_KEY = "~player"
+
+    /** The player's task, if one is alive (it runs in its own task). */
+    fun playerTask(context: Context): android.app.ActivityManager.AppTask? =
+        (context.getSystemService(Context.ACTIVITY_SERVICE) as android.app.ActivityManager).appTasks.firstOrNull {
+            runCatching { it.taskInfo.baseActivity?.className == PlayerActivity::class.java.name }.getOrDefault(false)
+        }
 
     /** Starts the player with a playlist (e.g. the rest of a season, so episodes auto-advance). */
     fun start(context: Context, items: List<PlayItem>, startIndex: Int = 0) {
@@ -18,7 +26,9 @@ object Playback {
         val intent = Intent(context, PlayerActivity::class.java)
             .putExtra(EXTRA_ITEMS, json)
             .putExtra(EXTRA_INDEX, startIndex)
-        if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        // own task (see the manifest); a player still in the background is replaced
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        de.koeven.couchpotato.data.SettingsStore(context).markLaunched(PLAYER_KEY)   // for the boot guard
         de.koeven.couchpotato.data.ScreenTime.leaveLauncher(context)   // kids: screen time runs from here
         context.startActivity(intent)
     }

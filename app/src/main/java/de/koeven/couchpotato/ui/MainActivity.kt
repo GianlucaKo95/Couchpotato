@@ -97,7 +97,16 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (isBootHijack(intent)) { moveTaskToBack(true); return }
+        if (isBootHijack(intent)) {
+            // a film was running: straight back into it (it lives in its own task)
+            val player = de.koeven.couchpotato.player.Playback.playerTask(this)
+            if (player != null) runCatching { player.moveToFront() }.onFailure { moveTaskToBack(true) }
+            else moveTaskToBack(true)
+            return
+        }
+        // a real Home while a film runs in the background: close the player, like before
+        if (intent.categories?.contains(Intent.CATEGORY_HOME) == true)
+            de.koeven.couchpotato.player.Playback.playerTask(this)?.let { runCatching { it.finishAndRemoveTask() } }
         setIntent(intent)
         if (takeRemoteSearch(intent)) return
         if (!applyConfigExtras(intent)) {
