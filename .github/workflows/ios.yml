@@ -5,7 +5,7 @@ name: iOS
 # The report lands on the branch "ios-report" (report.txt).
 on:
   push:
-    branches: [main]
+    branches: [main, testflight]   # a push to "testflight" uploads too (when the runner won't take a manual run)
     paths: ["ios/**", "shared/**", ".github/workflows/ios.yml"]
   workflow_dispatch:
     inputs:
@@ -19,8 +19,8 @@ on:
         default: false
 
 concurrency:
-  group: ios-${{ inputs.testflight && 'testflight' || inputs.screens && 'screens' || 'build' }}
-  cancel-in-progress: ${{ !inputs.testflight }}
+  group: ios-${{ (inputs.testflight || github.ref_name == 'testflight') && 'testflight' || inputs.screens && 'screens' || 'build' }}
+  cancel-in-progress: ${{ !(inputs.testflight || github.ref_name == 'testflight') }}
 
 permissions:
   contents: write
@@ -47,7 +47,7 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          if [ "${{ inputs.testflight }}" = "true" ]; then ios/ci/testflight.sh
+          if [ "${{ inputs.testflight }}" = "true" ] || [ "${{ github.ref_name }}" = "testflight" ]; then ios/ci/testflight.sh
           elif [ "${{ inputs.screens }}" = "true" ]; then ios/ci/tv-screens.sh
           else ios/ci/build.sh; fi
 
@@ -72,7 +72,7 @@ jobs:
         run: |
           {
             echo "Commit: ${GITHUB_SHA}"
-            echo "Lauf:   ${GITHUB_RUN_NUMBER} (${{ inputs.testflight && 'TestFlight' || 'Simulator + Tests' }})"
+            echo "Lauf:   ${GITHUB_RUN_NUMBER} (${{ (inputs.testflight || github.ref_name == 'testflight') && 'TestFlight' || 'Simulator + Tests' }})"
             echo "Zeit:   $(date -u +%Y-%m-%dT%H:%M:%SZ)"
             echo "Ergebnis: ${{ steps.build.outcome }}"
             echo
