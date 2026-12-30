@@ -26,6 +26,7 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
     @Volatile private var streamFps = 0f
     private var since = SystemClock.elapsedRealtime()
     private var applied = 0f
+    private var playedMs = 0L      // time actually played since the start of this title/channel
     var measuredFps = 0f; private set     // shown in "Stream-Info"
 
     init { player.setVideoFrameMetadataListener(this) }
@@ -34,6 +35,7 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
     fun reset() {
         n = 0; lastStamp = Long.MIN_VALUE; streamFps = 0f; measuredFps = 0f
         since = SystemClock.elapsedRealtime()
+        playedMs = 0L
     }
 
     override fun onVideoFrameAboutToBeRendered(presentationTimeUs: Long, releaseTimeNs: Long, format: Format, mediaFormat: android.media.MediaFormat?) {
@@ -46,6 +48,7 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
     /** From the player's 0.5 s tick (main thread). */
     fun tick() {
         if (!enabled(a)) return
+        if (player.isPlaying) playedMs += 500
         if (measuredFps == 0f) measuredFps = when {
             streamFps > 0 -> snap(streamFps)
             n >= SAMPLES -> stamps.sorted()[SAMPLES / 2].takeIf { it > 0 }?.let { snap(1_000_000f / it) } ?: 0f
@@ -53,6 +56,10 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
         }
         if (measuredFps == 0f || measuredFps == applied) return
         if (SystemClock.elapsedRealtime() - since < SETTLE_MS) return
+        // the switch blacks out the picture for a moment: only right at the start, or while the
+        // picture stands still anyway (paused, buffering) – never in the middle of watching, e.g.
+        // right after "Play" when the film stuttered at the start and the rate wasn't known yet
+        if (playedMs > LATE_MS && player.isPlaying) return
         applied = measuredFps
         apply(measuredFps)
     }
@@ -73,6 +80,7 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
     companion object {
         private const val SAMPLES = 90
         private const val SETTLE_MS = 5_000L
+        private const val LATE_MS = 20_000L
         private val RATES = floatArrayOf(23.976f, 24f, 25f, 29.97f, 30f, 50f, 59.94f, 60f)
 
         fun snap(fps: Float): Float = RATES.minByOrNull { abs(it - fps) }?.takeIf { abs(it - fps) < 1.5f } ?: 0f
