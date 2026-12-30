@@ -14,7 +14,7 @@ interface DeviceFeature {
     /** Short name, e.g. for the summary under "System & Info". */
     val title: String
     /** One line under the folded row in Settings. */
-    val summary: String get() = 
+    val summary: String get() = ""
     fun available(c: Context): Boolean
     /** Its block in Settings → System & Info; null when it has none. */
     val settings: (@Composable () -> Unit)?
