@@ -45,6 +45,11 @@ struct TVLive: View {
             previewColumn
         }
         .padding(.horizontal, TV.pad).padding(.top, 20)
+        // switching to Live-TV in the top bar: straight into the groups
+        .task {
+            try? await Task.sleep(for: .milliseconds(250))
+            focusedGroup = category
+        }
         // Menu in the channel list: back to the group first
         .onExitCommand(perform: inChannels ? { inChannels = false; focusedGroup = category } : nil)
         .onDisappear { preview.stop(); playing = nil }

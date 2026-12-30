@@ -197,6 +197,8 @@ fun BrowseScreen(
     var lastTile by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
     var restoreTile by remember { mutableStateOf(lastTile) }
     var contentHasFocus by remember { mutableStateOf(false) }
+    var sideHasFocus by remember { mutableStateOf(false) }
+    var enteredOnce by remember { mutableStateOf(false) }
 
     LaunchedEffect(categories) {
         if (categories != null) {
@@ -205,8 +207,15 @@ fun BrowseScreen(
                 if (restoreTile == null) return@LaunchedEffect      // the tile got its focus back
                 restoreTile = null
             }
-            delay(150)
-            runCatching { selectedFocus.requestFocus() }
+            // into the category list – also when switching tabs in the top bar. The list (and its
+            // requester) may not be laid out yet, and the bar can take the focus back while the old
+            // screen goes away, so try a few times until the focus really is in the categories.
+            if (enteredOnce) return@LaunchedEffect          // a later refresh doesn't pull the focus away
+            repeat(14) {
+                delay(if (it == 0) 150 else 120)
+                if (sideHasFocus || contentHasFocus) { enteredOnce = true; return@LaunchedEffect }
+                runCatching { selectedFocus.requestFocus() }
+            }
         }
     }
     fun Modifier.tileFocus(key: String): Modifier = composed {
@@ -310,7 +319,8 @@ fun BrowseScreen(
                             if (!editing && shown) selectedId?.let { catFocus[it] } ?: FocusRequester.Default else FocusRequester.Default
                         }
                     }
-                    .focusZone(zones, locked = editing, requester = zones.side),
+                    .focusZone(zones, locked = editing, requester = zones.side)
+                    .onFocusChanged { sideHasFocus = it.hasFocus },
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(

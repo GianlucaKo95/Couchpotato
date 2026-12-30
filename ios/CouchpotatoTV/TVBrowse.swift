@@ -66,6 +66,11 @@ struct TVBrowse: View {
             .focusSection()
         }
         .padding(.leading, TV.pad).padding(.top, 20)
+        // switching to this tab in the top bar: straight into the category list (like Fire TV)
+        .task {
+            try? await Task.sleep(for: .milliseconds(250))
+            focusedCat = category ?? model.categories(kind).first?.id
+        }
         // Menu in the covers: back to the category first
         .onExitCommand(perform: inGrid ? { inGrid = false; focusedCat = category ?? model.categories(kind).first?.id } : nil)
     }
