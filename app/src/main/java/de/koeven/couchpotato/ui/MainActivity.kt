@@ -55,27 +55,34 @@ class MainActivity : ComponentActivity() {
     /**
      * Home on Fire starts the launcher once more when the Fire TV has finished booting (its
      * BOOT_COMPLETED arrives a minute or two late) – even if you are already in Netflix. Within the
-     * first minutes after a reboot, a "Home" right after Couchpotato started another app is taken
-     * as exactly that and ignored once: the app stays in front. Pressing Home again within
-     * 15 seconds always works.
+     * first minutes after a reboot, the first "Home" while another app (or our player) is in front
+     * is taken as exactly that and ignored once: the app stays in front. Pressing Home again
+     * always works.
      */
     private fun isBootHijack(intent: Intent?): Boolean {
         if (intent?.categories?.contains(Intent.CATEGORY_HOME) != true) return false
         if (android.os.SystemClock.elapsedRealtime() > BOOT_WINDOW_MS) return false
         val now = System.currentTimeMillis()
-        val launched = de.koeven.couchpotato.data.SettingsStore(this).lastAnyLaunch()
         val bootedAt = now - android.os.SystemClock.elapsedRealtime()
-        // only an app started since this boot – never hide the launcher on the very first start
-        if (launched < bootedAt || now - launched > RECENT_LAUNCH_MS) return false
         val p = getSharedPreferences("bootguard", MODE_PRIVATE)
-        if (now - p.getLong("ignored", 0L) < 15_000L) return false
+        // something else is in front since this boot – however it was started (Netflix key on the
+        // remote, Alexa, an app tile, our player); never on the very first start of the launcher
+        val leftAt = p.getLong("left", 0L)
+        if (leftAt < bootedAt || p.getLong("back", 0L) > leftAt) return false
+        // once per boot: Home on Fire sends exactly one late Home; a second press always works
+        if (p.getLong("ignored", 0L) >= bootedAt) return false
         p.edit().putLong("ignored", now).apply()
         return true
     }
 
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations)
+            getSharedPreferences("bootguard", MODE_PRIVATE).edit().putLong("left", System.currentTimeMillis()).apply()
+    }
+
     private companion object {
         const val BOOT_WINDOW_MS = 5 * 60_000L
-        const val RECENT_LAUNCH_MS = 3 * 60_000L
     }
 
     /** The remote's source key (projectors): their own launcher switched to HDMI with it. */
@@ -91,6 +98,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        getSharedPreferences("bootguard", MODE_PRIVATE).edit().putLong("back", System.currentTimeMillis()).apply()
         de.koeven.couchpotato.data.ScreenTime.backInLauncher(this)   // kids: book the time spent in apps/player
         vm.onResume()
     }
