@@ -214,19 +214,19 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
                         Section.Login -> LoginSection(vm) { status = it }
                         Section.Home -> {
                             HomeSection(vm, state) { status = it }
-                            SubPage { ContinueSection(vm, state) }
+                            FoldPage("Weiterschauen", "Was in der Reihe „Weiterschauen“ landet und wie lange") { ContinueSection(vm, state) }
                         }
                         Section.Live -> LiveSection(vm, state)
                         Section.Devices -> {
                             CloudSyncSection(vm)
-                            SubPage { HausgeistSection() }
+                            FoldPage("Hausgeist", "Fernseher per Sprache steuern") { HausgeistSection() }
                         }
                         Section.Profiles -> ProfilesSection(vm, state)
                         Section.System -> {
                             AboutSection(state)
-                            SubPage { PlaybackSection() }   // AP-4.3
+                            FoldPage("Wiedergabe", "Puffer, Bildrate, Tunneling – bei Stocken oder Bildfehlern") { PlaybackSection() }   // AP-4.3
                             DeviceFeatureSections()      // only what this device can do (DeviceFeatures.kt)
-                            SubPage { CatalogSection(vm, state) { status = it } }
+                            FoldPage("Katalog & Anfragen", "Abgleich, Bilder, Film-Details, Programm (EPG)") { CatalogSection(vm, state) { status = it } }
                         }
                     }
                     status?.let {

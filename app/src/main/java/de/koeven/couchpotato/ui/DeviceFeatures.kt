@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.LocalContext
 interface DeviceFeature {
     /** Short name, e.g. for the summary under "System & Info". */
     val title: String
+    /** One line under the folded row in Settings. */
+    val summary: String get() = 
     fun available(c: Context): Boolean
     /** Its block in Settings → System & Info; null when it has none. */
     val settings: (@Composable () -> Unit)?
@@ -22,6 +24,7 @@ object DeviceFeatures {
     /** Sleep timer that switches the device off (through the device's own ADB). */
     val standby = object : DeviceFeature {
         override val title = "Sleep-Timer"
+        override val summary = "Schaltet das Gerät nach einer Zeit aus – auch in Netflix & Co."
         override fun available(c: Context) = true          // any Android TV device with network debugging
         override val settings: (@Composable () -> Unit) = { DeviceSleepSection() }
     }
@@ -29,6 +32,7 @@ object DeviceFeatures {
     /** HDMI inputs and the maker's start screen – projectors and TVs with inputs, not Fire TV sticks. */
     val inputs = object : DeviceFeature {
         override val title = "HDMI"
+        override val summary = "Zum HDMI-Eingang wechseln"
         override fun available(c: Context) =
             !android.os.Build.MANUFACTURER.equals("Amazon", true) ||
                 de.koeven.couchpotato.data.Inputs.find(c).isNotEmpty()
@@ -53,5 +57,5 @@ object DeviceFeatures {
 internal fun DeviceFeatureSections() {
     val context = LocalContext.current
     val here = remember { DeviceFeatures.available(context) }
-    for (f in here) f.settings?.let { block -> SubPage { block() } }
+    for (f in here) f.settings?.let { block -> FoldPage(f.title, f.summary) { block() } }
 }

@@ -69,21 +69,62 @@ import androidx.compose.material3.MaterialTheme as M3Theme
 import androidx.compose.material3.Text as M3Text
 import androidx.compose.material3.darkColorScheme as m3DarkColorScheme
 
-/** Inside [SubPage]: section titles become sub-headings (a second part of the same page). */
-private val LocalSubPage = androidx.compose.runtime.staticCompositionLocalOf { false }
+/** Inside [SubPage]: 1 = section titles become sub-headings, 2 = the fold-out header already shows the title. */
+private val LocalSubPage = androidx.compose.runtime.staticCompositionLocalOf { 0 }
 
 /** A second topic on the same settings page, set apart with space and a smaller heading. */
 @Composable
 internal fun SubPage(content: @Composable () -> Unit) {
     androidx.compose.foundation.layout.Spacer(Modifier.height(24.dp))
-    androidx.compose.runtime.CompositionLocalProvider(LocalSubPage provides true) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalSubPage provides 1) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
+    }
+}
+
+/**
+ * A further topic on a settings page that starts folded: one row with title and short summary,
+ * OK opens it (▾) and closes it again (▸). Keeps long pages like "System & Info" short.
+ */
+@OptIn(ExperimentalTvMaterial3Api::class)
+@Composable
+internal fun FoldPage(title: String, summary: String, content: @Composable () -> Unit) {
+    var open by androidx.compose.runtime.saveable.rememberSaveable(title) { mutableStateOf(false) }
+    androidx.compose.foundation.layout.Spacer(Modifier.height(if (open) 18.dp else 4.dp))
+    ListItem(
+        selected = false,
+        onClick = { open = !open },
+        shape = ListItemDefaults.shape(RoundedCornerShape(12.dp)),
+        colors = ListItemDefaults.colors(
+            containerColor = Color.White.copy(alpha = 0.06f),
+            contentColor = CpColors.Text,
+            focusedContainerColor = CpColors.Text,
+            focusedContentColor = CpColors.Background,
+        ),
+        scale = ListItemDefaults.scale(focusedScale = 1.01f),
+        headlineContent = { Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Medium, maxLines = 1) },
+        supportingContent = {
+            Text(summary, style = MaterialTheme.typography.bodyMedium, maxLines = 2,
+                color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.7f))
+        },
+        trailingContent = {
+            Text(if (open) "▾  zuklappen" else "▸  öffnen", style = MaterialTheme.typography.titleSmall,
+                color = androidx.tv.material3.LocalContentColor.current.copy(alpha = 0.85f))
+        },
+        modifier = Modifier.fillMaxWidth(),
+    )
+    if (open) androidx.compose.runtime.CompositionLocalProvider(LocalSubPage provides 2) {
+        Column(Modifier.padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() }
     }
 }
 
 @Composable
 internal fun SectionTitle(title: String, subtitle: String) {
-    val sub = LocalSubPage.current
+    val mode = LocalSubPage.current
+    val sub = mode != 0
+    if (mode == 2) {   // the fold-out row above already shows the title: only the explanation
+        Text(subtitle, style = MaterialTheme.typography.bodySmall, color = CpColors.TextMuted, modifier = Modifier.padding(top = 4.dp, bottom = 6.dp))
+        return
+    }
     Column(Modifier.padding(bottom = 6.dp)) {
         Text(title, style = if (sub) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Medium)
         Text(
