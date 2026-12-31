@@ -487,7 +487,26 @@ fun BrowseScreen(
                 }
                 Spacer(Modifier.height(12.dp))
 
-                BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }) {
+                // from the categories into the titles: always the first title, list from the top
+                val gridState = remember(selectedId) { androidx.compose.foundation.lazy.grid.LazyGridState() }
+                val listState = remember(selectedId) { androidx.compose.foundation.lazy.LazyListState() }
+                val enterScope = rememberCoroutineScope()
+                BoxWithConstraints(Modifier.fillMaxSize().onFocusChanged { contentHasFocus = it.hasFocus }
+                    .focusProperties {
+                        enter = { dir ->
+                            if (dir != androidx.compose.ui.focus.FocusDirection.Right) FocusRequester.Default
+                            else if (gridState.firstVisibleItemIndex == 0 && listState.firstVisibleItemIndex == 0) {
+                                enterScope.launch { gridState.scrollToItem(0); listState.scrollToItem(0) }
+                                firstTitle
+                            } else {
+                                enterScope.launch {
+                                    gridState.scrollToItem(0); listState.scrollToItem(0)
+                                    delay(40); runCatching { firstTitle.requestFocus() }
+                                }
+                                FocusRequester.Cancel
+                            }
+                        }
+                    }) {
                     val posterCols = DesignTv.gridColumnsPoster       // big enough to read from the sofa
                     val posterW = cellWidth(maxWidth, posterCols)
                     val previewW = maxWidth * 0.5f
@@ -500,7 +519,7 @@ fun BrowseScreen(
                         is BrowseContent.Movies -> if (c.items.isEmpty()) {
                             Text("Keine Filme in dieser Kategorie.", color = CpColors.TextMuted)
                         } else {
-                            TitleGrid(posterCols) {
+                            TitleGrid(posterCols, gridState) {
                                 itemsIndexed(c.items, key = { _, m -> m.id }) { i, movie ->
                                     PosterCard(
                                         title = movie.name,
@@ -516,7 +535,7 @@ fun BrowseScreen(
                         is BrowseContent.Series -> if (c.items.isEmpty()) {
                             Text("Keine Serien in dieser Kategorie.", color = CpColors.TextMuted)
                         } else {
-                            TitleGrid(posterCols) {
+                            TitleGrid(posterCols, gridState) {
                                 itemsIndexed(c.items, key = { _, s -> s.id }) { i, series ->
                                     PosterCard(
                                         title = series.name,
@@ -536,6 +555,7 @@ fun BrowseScreen(
                             Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                                 androidx.compose.foundation.lazy.LazyColumn(
                                     Modifier.weight(1f),
+                                    state = listState,
                                     verticalArrangement = Arrangement.spacedBy(2.dp),
                                     contentPadding = PaddingValues(top = 26.dp, bottom = 48.dp, start = 6.dp, end = 6.dp),
                                 ) {
@@ -654,6 +674,7 @@ private fun cellWidth(total: Dp, columns: Int): Dp =
 @Composable
 private fun TitleGrid(
     columns: Int,
+    state: androidx.compose.foundation.lazy.grid.LazyGridState,
     content: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit,
 ) {
     // ▶ at the end of a row goes on to the first title of the next row (same on Samsung: data-wrap)
@@ -666,6 +687,7 @@ private fun TitleGrid(
             ) focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Next)
             true
         },
+        state = state,
         columns = GridCells.Fixed(columns),
         horizontalArrangement = Arrangement.spacedBy(GridGap),
         verticalArrangement = Arrangement.spacedBy(18.dp),
