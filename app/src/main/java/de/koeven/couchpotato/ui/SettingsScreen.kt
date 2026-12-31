@@ -1,6 +1,10 @@
+@file:OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 package de.koeven.couchpotato.ui
 
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.focusable
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.foundation.background
@@ -112,6 +116,16 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
     // Then put it back into the settings – unless the user moved it away with the arrows or Back.
     var lastNavKey by remember { mutableStateOf(0L) }
     var refocus by remember { mutableStateOf(0) }
+    // into a page from the left: always to its first row (not the row at the height of the menu point)
+    val topAnchor = remember { FocusRequester() }
+    var anchorHit by remember { mutableStateOf(0) }
+    var lastKeyUp by remember { mutableStateOf(false) }
+    LaunchedEffect(anchorHit) {
+        if (anchorHit == 0) return@LaunchedEffect
+        // the invisible anchor at the very top hands the focus on: down to the first row,
+        // or – when you came up from the first row – on up to the top bar
+        focusManager.moveFocus(if (lastKeyUp) androidx.compose.ui.focus.FocusDirection.Up else androidx.compose.ui.focus.FocusDirection.Down)
+    }
     // Back inside a section: to that section in the list on the left, not out of the settings
     androidx.activity.compose.BackHandler(enabled = contentHasFocus) { runCatching { navFocus.requestFocus() } }
 
@@ -147,6 +161,8 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
     ) {
         Column(Modifier.fillMaxSize().onPreviewKeyEvent { e ->
             if (e.key in NAV_KEYS) lastNavKey = android.os.SystemClock.uptimeMillis()
+            if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown && e.key in NAV_KEYS)
+                lastKeyUp = e.key == androidx.compose.ui.input.key.Key.DirectionUp
             false
         }) {
             TopBar(active = NavTab.None, showContentTabs = state.configured, activeIcon = "settings")
@@ -207,11 +223,19 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
                             contentHasFocus = it.hasFocus
                             if (lost && android.os.SystemClock.uptimeMillis() - lastNavKey > 400) refocus++
                         }
+                        .focusProperties {
+                            enter = { if (it == androidx.compose.ui.focus.FocusDirection.Right) topAnchor else FocusRequester.Default }
+                        }
                         .weight(1f)
                         .verticalScroll(contentScroll)
                         .padding(bottom = 40.dp, end = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    androidx.compose.foundation.layout.Box(
+                        Modifier.size(1.dp).focusRequester(topAnchor)
+                            .onFocusChanged { if (it.isFocused) anchorHit++ }
+                            .focusable()
+                    )
                     when (section) {
                         Section.Login -> LoginSection(vm) { status = it }
                         Section.Home -> {
