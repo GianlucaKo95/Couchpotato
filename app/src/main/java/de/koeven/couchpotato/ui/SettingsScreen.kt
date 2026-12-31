@@ -195,8 +195,10 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
 
                 // ---------------- content ----------------
                 // scroll only as far as needed (the TV default pulls the focused row up and cuts off the top)
+                val contentScroll = rememberScrollState()
+                val scrollSpec = remember(contentScroll) { MinimalScroll(contentScroll) }
                 androidx.compose.runtime.CompositionLocalProvider(
-                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides MinimalScroll,
+                    androidx.compose.foundation.gestures.LocalBringIntoViewSpec provides scrollSpec,
                 ) {
                 Column(
                     Modifier
@@ -206,7 +208,7 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
                             if (lost && android.os.SystemClock.uptimeMillis() - lastNavKey > 400) refocus++
                         }
                         .weight(1f)
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(contentScroll)
                         .padding(bottom = 40.dp, end = 6.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
@@ -254,8 +256,11 @@ fun SettingsScreen(vm: HomeViewModel, onDone: () -> Unit) {
  * the note below it (moving down) come along; at the top of a page you see its heading again.
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
-private val MinimalScroll = object : androidx.compose.foundation.gestures.BringIntoViewSpec {
+private class MinimalScroll(private val scroll: androidx.compose.foundation.ScrollState) : androidx.compose.foundation.gestures.BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float): Float {
+        // a row near the top of the page (the first rows under the heading): show the page from the very top
+        val fromTop = offset + scroll.value
+        if (fromTop + size <= containerSize * 0.85f) return -scroll.value.toFloat()
         val room = (containerSize - size).coerceAtLeast(0f)
         return when {
             offset >= 0f && offset + size <= containerSize -> 0f
