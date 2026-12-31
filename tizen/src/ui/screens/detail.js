@@ -1,5 +1,6 @@
 // Film and series pages: big picture, facts, buttons; series with seasons and episodes.
 import { h, clear, icon, clock } from '../dom.js';
+import * as F from '../focus.js';
 import { app } from '../app.js';
 import { model, movieItem, isFinished } from '../../core/model.js';
 import { episodeItem, seasonsOf } from '../../core/titles.js';
@@ -42,6 +43,19 @@ function loadTmdb(screen) {
 }
 
 /** Kids: play button, "Moment …" or the PIN button – and the bear says why. */
+/**
+ * The page rebuilds right after opening (details loaded, age check done): for a moment the focus
+ * goes back to "Abspielen" after each rebuild, so it doesn't stay on "Meine Liste" or a season.
+ */
+function holdPlayFocus(screen) {
+  if (!screen.openedAt) screen.openedAt = Date.now();
+  if (Date.now() - screen.openedAt > 1500) return;
+  setTimeout(() => {
+    const p = screen.el && screen.el.isConnected && screen.el.querySelector('[data-fid="play"]');
+    if (p && F.focused() !== p) F.focus(p);
+  }, 0);
+}
+
 function gateButtons(screen, kind, playBtn) {
   const g = screen.gate();
   if (g === 'allowed') return playBtn;
@@ -90,6 +104,7 @@ export class MovieScreen {
   destroy() { stopSpeaking(); }
 
   render() {
+    holdPlayFocus(this);
     const e = this.e, info = this.info, d = this.details;
     const p = model.progress(movieItem(e).key);
     const resumable = p && p.position > 10 && !isFinished(p.position, p.duration);
@@ -167,6 +182,7 @@ export class SeriesScreen {
   destroy() { stopSpeaking(); }
 
   render() {
+    holdPlayFocus(this);
     const e = this.e, s = this.info, d = this.details;
     const allowed = this.gate() === 'allowed';
     const kid = model.profile.kid;

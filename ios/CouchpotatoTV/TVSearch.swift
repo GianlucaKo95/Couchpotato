@@ -6,6 +6,8 @@ struct TVSearch: View {
     @State private var query = ""
     @State private var hits: [Character: [Entry]] = [:]
     @State private var searching = false
+    /// Last time you were in the search (typed, left it, started a film).
+    @State private var touched = Date()
     @ObservedObject private var guide = GuideStore.shared
 
     var body: some View {
@@ -40,6 +42,11 @@ struct TVSearch: View {
         }
         .scrollClipDisabled()
         .task { await guide.refresh(from: model.orderedTVs.first) }
+        // back after more than 10 minutes (e.g. a whole film later): the search starts empty
+        .onAppear { forgetIfOld() }
+        .onDisappear { touched = Date() }
+        .onChange(of: query) { touched = Date() }
+        .onChange(of: model.vod == nil) { _, closed in if closed { forgetIfOld() } else { touched = Date() } }
         .task(id: query) {
             guard query.count >= 2 else { hits = [:]; return }
             searching = true
@@ -51,6 +58,11 @@ struct TVSearch: View {
             hits = result
             searching = false
         }
+    }
+
+    private func forgetIfOld() {
+        if !query.isEmpty && Date().timeIntervalSince(touched) > 600 { query = ""; hits = [:] }
+        touched = Date()
     }
 
     /// AP-2.7/3.5 – shows in the guide, and "… folgen" (reminders by themselves, "Heute live").

@@ -50,7 +50,12 @@ export function showCard(hit, refresh) {
 export class SearchScreen {
   constructor() { this.query = ''; this.defaultFid = 'q'; this.live = false; }
 
+  /** Left for a title or the player: when you come back much later, the search starts empty. */
+  hide() { this.leftAt = Date.now(); }
+
   render() {
+    if (this.leftAt && Date.now() - this.leftAt > 10 * 60e3) { this.query = ''; this.lastFid = null; }
+    this.leftAt = 0;
     const el = clear(this.el);
     el.className = 'screen search';
     const res = this.query.trim().length >= 2 ? model.search(this.query) : null;

@@ -10,6 +10,8 @@ struct TVDetail: View {
     @State private var error: String?
     @State private var loading = false
     @State private var season = 1
+    @FocusState private var playFocused: Bool
+    @State private var hadPlayFocus = false
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -32,7 +34,17 @@ struct TVDetail: View {
         }
         .background(Theme.background.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .task { await load() }
+        .defaultFocus($playFocused, true)
+        .onChange(of: playFocused) { _, f in if f { hadPlayFocus = true } }
+        .task {
+            await load()
+            // the page rebuilds once the details are there: back to "Abspielen" – unless you moved on
+            for _ in 0..<8 {
+                if hadPlayFocus && !playFocused { break }
+                if !playFocused { playFocused = true }
+                try? await Task.sleep(nanoseconds: 150_000_000)
+            }
+        }
     }
 
     private var facts: String {
@@ -48,6 +60,7 @@ struct TVDetail: View {
                 TVActionButton(label: p.map { $0.position > 10 ? "Weiterschauen ab \(tvClock($0.position))" : "Abspielen" } ?? "Abspielen", icon: "play.fill", primary: true) {
                     model.playMovie(entry)
                 }
+                .focused($playFocused)
                 if let p, p.position > 10 {
                     TVActionButton(label: "Von vorne", icon: "arrow.counterclockwise") { model.play(p.item, from: 0) }
                 }
@@ -55,6 +68,7 @@ struct TVDetail: View {
                 TVActionButton(label: String(format: "Staffel %d, Folge %d", next.season, next.number), icon: "play.fill", primary: true) {
                     model.playEpisode(next, of: s)
                 }
+                .focused($playFocused)
             }
             TVActionButton(label: model.onList(entry) ? "Auf meiner Liste" : "Meine Liste", icon: model.onList(entry) ? "checkmark" : "plus") {
                 model.toggleList(entry)
