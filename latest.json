@@ -1,8 +1,8 @@
 {
- "version": "1.0.47",
- "build": 47,
+ "version": "1.0.48",
+ "build": 48,
  "js": "app.js",
  "css": "style.css",
- "jsSha256": "e4ecd8fdf0167f25c9ac905aeef282121b79b3e976a738452449b90a3294f876",
+ "jsSha256": "2f49da168bc8456bf2613b84b14c657fc924d969310143c98f7cb9158579f728",
  "cssSha256": "f38bcb8eb42b94d546648c7b0744ee858de0999665b94e2944f9e786a90f4819"
 }
