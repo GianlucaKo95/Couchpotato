@@ -258,7 +258,7 @@ class App {
       const el = F.focused();
       if (this.stack.length <= 1 && el && !this.topbar.contains(el)) {
         const zone = el.closest('[data-zone]');
-        if (zone && zone.dataset.zone === 'content' && F.focusZoneOf('side', this.main)) return;
+        if (zone && /^content/.test(zone.dataset.zone) && F.focusZoneOf('side', this.main)) return;
         const tab = F.candidates(this.topbar).find((c) => c.dataset.fid === 'tab-' + this.tab) || F.candidates(this.topbar)[0];
         if (tab) {
           if (this.tab === 'home') { const sc = this.main.querySelector('.home-scroll'); if (sc) sc.scrollTop = 0; }

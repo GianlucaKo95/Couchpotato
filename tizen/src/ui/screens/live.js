@@ -56,12 +56,12 @@ export class LiveScreen {
     const channels = this.channels(this.cat);
     this.defaultFid = this.preview ? 'lch-' + this.preview.id : channels[0] ? 'lch-' + channels[0].id : null;
     el.append(
-      h('aside.vscroll.cats', { dataset: { sid: 'lcats', pad: '200' } },
+      h('aside.vscroll.cats', { dataset: { sid: 'lcats', pad: '200', zone: 'side-live' } },
         model.profile.kid ? null : h('button.cat.focusable.guide-entry', { dataset: { fid: 'lcat-guide' }, onclick: () => { this.stopPreview(); app.push(new GuideScreen()); } }, 'TV-Guide'),
         cats.map((c) => h('button.cat.focusable', {
           class: c.id === this.cat ? 'on' : '', dataset: { fid: 'lcat-' + c.id, right: '' }, onclick: () => this.select(c.id),
         }, c.name))),
-      h('div.vscroll.channels', { dataset: { sid: 'lch-' + this.cat, pad: '200' } }, channels.map((c, i) => this.channelRow(c, i, channels))),
+      h('div.vscroll.channels', { dataset: { sid: 'lch-' + this.cat, pad: '200', zone: 'content-live' } }, channels.map((c, i) => this.channelRow(c, i, channels))),
       this.previewPanel());
   }
 

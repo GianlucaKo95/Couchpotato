@@ -14,6 +14,7 @@ struct TVLive: View {
     @State private var text = ""
     @FocusState private var focusedGroup: String?
     @State private var inChannels = false
+    @FocusState private var channelFocus: Int64?
 
     private struct Group_: Identifiable { let id: String; let name: String }
 
@@ -124,8 +125,9 @@ struct TVLive: View {
 
     private var channelColumn: some View {
         let list = channels
-        return ScrollView(.vertical, showsIndicators: false) {
+        return ScrollViewReader { proxy in ScrollView(.vertical, showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: 4) {
+                Color.clear.frame(height: 0).id("top")
                 if list.isEmpty {
                     Text(category == "fav" ? "Noch keine Favoriten – lange drücken auf einem Sender legt ihn an." : "Keine Sender in dieser Gruppe.")
                         .font(.system(size: 24)).foregroundStyle(Theme.muted).padding(20)
@@ -135,7 +137,16 @@ struct TVLive: View {
                         preview.stop(); playing = nil
                         model.startLive(list, at: c, category: groupName, fullscreen: true)
                     } label: {
-                        Focused(onFocus: { focusedChannel = c; inChannels = true }) { f in
+                        Focused(onFocus: {
+                            focusedChannel = c
+                            // from the groups into the channels: always the first channel, from the top
+                            let coming = !inChannels
+                            inChannels = true
+                            if coming, let first = list.first, first.id != c.id {
+                                proxy.scrollTo("top", anchor: .top)
+                                Task { try? await Task.sleep(for: .milliseconds(60)); channelFocus = first.id }
+                            }
+                        }) { f in
                             HStack(spacing: 18) {
                                 Text("\(i + 1)").font(.system(size: 22, weight: .medium).monospacedDigit()).frame(width: 52, alignment: .trailing).opacity(0.6)
                                 ChannelLogo(channel: c, size: 64)
@@ -153,6 +164,7 @@ struct TVLive: View {
                         }
                     }
                     .buttonStyle(TVPlain())
+                    .focused($channelFocus, equals: c.id)
                     .contextMenu {
                         Button(model.isFavorite(c) ? "Aus Favoriten entfernen" : "Zu Favoriten") { model.toggleFavorite(c) }
                         ForEach(model.channelLists, id: \.name) { l in
@@ -167,6 +179,7 @@ struct TVLive: View {
             .padding(.vertical, 10)
         }
         .focusSection()
+        }
     }
 
     private var previewColumn: some View {

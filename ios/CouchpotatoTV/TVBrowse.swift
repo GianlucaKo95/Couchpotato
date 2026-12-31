@@ -7,6 +7,7 @@ struct TVBrowse: View {
     @State private var category: String?
     @FocusState private var focusedCat: String?
     @State private var inGrid = false
+    @FocusState private var gridFocus: String?
 
     private let columns = [GridItem(.adaptive(minimum: TV.poster.width, maximum: TV.poster.width), spacing: TV.gap, alignment: .top)]
 
@@ -21,6 +22,15 @@ struct TVBrowse: View {
         }
         inGrid = false
         category = id
+    }
+
+    /// From the categories into the covers: always the first one, from the top.
+    private func enterGrid(_ e: Entry, first: Entry?, _ proxy: ScrollViewProxy) {
+        let coming = !inGrid
+        inGrid = true
+        guard coming, let first, e.id != first.id else { return }
+        proxy.scrollTo("top", anchor: .top)
+        Task { try? await Task.sleep(for: .milliseconds(60)); gridFocus = first.id }
     }
 
     var body: some View {
@@ -47,15 +57,20 @@ struct TVBrowse: View {
             .frame(width: 380)
             .focusSection()
 
+            ScrollViewReader { proxy in
             ScrollView(.vertical, showsIndicators: false) {
                 if let cat = cats.first(where: { $0.id == (category ?? cats.first?.id) }) {
                     let titles = model.titles(kind, in: cat)
                     VStack(alignment: .leading, spacing: 10) {
                         Text("\(cat.name) · \(titles.count)").font(.system(size: 26, weight: .medium)).foregroundStyle(Theme.muted)
                         LazyVGrid(columns: columns, alignment: .leading, spacing: 40) {
-                            ForEach(titles) { e in TVPosterTile(entry: e, onFocus: { _ in inGrid = true }) }
+                            ForEach(titles) { e in
+                                TVPosterTile(entry: e, onFocus: { _ in enterGrid(e, first: titles.first, proxy) })
+                                    .focused($gridFocus, equals: e.id)
+                            }
                         }
                     }
+                    .id("top")
                     .padding(.vertical, 20).padding(.trailing, TV.pad)
                 } else {
                     Text(model.loadingCatalog ? "Die Mediathek wird geladen …" : "Keine Kategorien")
@@ -64,6 +79,7 @@ struct TVBrowse: View {
             }
             .scrollClipDisabled()
             .focusSection()
+            }
         }
         .padding(.leading, TV.pad).padding(.top, 20)
         // switching to this tab in the top bar: straight into the category list (like Fire TV)

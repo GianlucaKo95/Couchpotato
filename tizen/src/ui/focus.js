@@ -93,7 +93,17 @@ export function move(dir) {
   if (!best) return false;
   // entering another zone: back to where the focus was there last
   const toZone = best.closest('[data-zone]');
-  if (toZone && toZone !== (from.closest('[data-zone]'))) {
+  const fromZone = from.closest('[data-zone]');
+  // from a side menu (categories, settings menu) to the right: always the first entry, list from the top
+  if (toZone && toZone !== fromZone && dir === 'right' && fromZone && /^(side|settings-menu)/.test(fromZone.dataset.zone || '')) {
+    const first = list.find((x) => toZone.contains(x));
+    if (first) {
+      if (toZone.classList.contains('vscroll')) toZone.scrollTop = 0;
+      focus(first);
+      return true;
+    }
+  }
+  if (toZone && toZone !== fromZone) {
     const fid = zoneMemory.get(toZone.dataset.zone);
     const again = fid && list.find((x) => x.dataset.fid === fid && toZone.contains(x));
     if (again) { focus(again); return true; }
