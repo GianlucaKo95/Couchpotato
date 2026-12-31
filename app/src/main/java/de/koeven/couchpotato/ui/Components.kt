@@ -34,6 +34,7 @@ import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -523,4 +524,24 @@ fun Clock(modifier: Modifier = Modifier) {
     Column(modifier, horizontalAlignment = Alignment.End) {
         Text(value.first, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Medium)
     }
+}
+
+
+/**
+ * The button the focus starts on when a page opens (e.g. "Abspielen"). Asks again for a moment,
+ * because a page often rebuilds right after opening (details loaded, age check done) and the focus
+ * would otherwise fall somewhere else. Stops as soon as you move away yourself.
+ */
+@Composable
+internal fun Modifier.initialFocus(requester: androidx.compose.ui.focus.FocusRequester): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    var had by remember { mutableStateOf(false) }
+    LaunchedEffect(requester) {
+        repeat(10) {
+            kotlinx.coroutines.delay(150)
+            if (had && !focused) return@LaunchedEffect          // you moved on
+            if (!focused) runCatching { requester.requestFocus() }
+        }
+    }
+    return this.focusRequester(requester).onFocusChanged { focused = it.isFocused; if (it.isFocused) had = true }
 }

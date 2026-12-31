@@ -13,6 +13,7 @@ import kotlinx.coroutines.withContext
 
 /** The search screen: local catalogue search, recent searches and handing a query to other apps. */
 class SearchController(private val ctx: HomeContext) {
+    private companion object { const val FORGET_MS = 10 * 60_000L }   // the typed search is forgotten after 10 min away
     private val _results = MutableStateFlow(SearchResults())
     val results: StateFlow<SearchResults> = _results
     val query = MutableStateFlow("")
@@ -22,6 +23,9 @@ class SearchController(private val ctx: HomeContext) {
 
     /** Called when the search screen opens: app list for hand-over + make sure the index is there. */
     fun prepare() {
+        // back after a while (e.g. a whole film later): start with an empty search
+        if (query.value.isNotEmpty() && android.os.SystemClock.elapsedRealtime() - touched > FORGET_MS) reset()
+        touched = android.os.SystemClock.elapsedRealtime()
         ctx.scope.launch {
             val searchable = withContext(Dispatchers.IO) { AppsRepository.searchablePackages(ctx.app) }
             val apps = ctx.state.value.apps
@@ -37,7 +41,14 @@ class SearchController(private val ctx: HomeContext) {
 
     fun setQuery(q: String) {
         query.value = q
+        touched = android.os.SystemClock.elapsedRealtime()
     }
+
+    /** Last time the search was typed in or opened. */
+    private var touched = 0L
+
+    /** Called when the search screen is left (to a title, the player, back home). */
+    fun left() { touched = android.os.SystemClock.elapsedRealtime() }
 
     suspend fun run(q: String = query.value) {
         val entries = ctx.entries ?: return

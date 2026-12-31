@@ -85,6 +85,7 @@ fun SearchScreen(
 
     BackHandler { onClose() }
 
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { vm.search.left() } }
     LaunchedEffect(Unit) {
         vm.search.prepare()
         delay(150)

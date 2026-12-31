@@ -124,12 +124,6 @@ fun SeriesScreen(vm: HomeViewModel, seriesId: Long, name: String) {
     // re-read progress whenever we come back from the player (tick changes on resume)
     val resume = remember(state.tick, seriesId) { vm.titles.progressForSeries(seriesId) }
 
-    LaunchedEffect(info) {
-        if (info != null) {
-            delay(150)
-            runCatching { focus.requestFocus() }
-        }
-    }
 
     val loaded = info
     val seasons = remember(loaded) { loaded?.episodes?.map { it.season }?.distinct().orEmpty() }
@@ -241,7 +235,7 @@ fun SeriesScreen(vm: HomeViewModel, seriesId: Long, name: String) {
                             }
                             MainAction(
                                 if (kid && gate == ProfilesController.Gate.Allowed && resume == null) "▶  Los geht’s!" else label,
-                                Modifier.focusRequester(focus),
+                                Modifier.initialFocus(focus),
                             ) {
                                 guardedPlay {
                                     val start = resumeEp?.id ?: first.id

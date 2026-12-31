@@ -82,10 +82,6 @@ fun MovieScreen(
 
     val cover = entry?.image ?: info?.poster
     LaunchedEffect(cover) { cover?.let { backdrop?.focusImage(it) } }
-    LaunchedEffect(Unit) {
-        delay(150)
-        runCatching { playFocus.requestFocus() }
-    }
 
     val title = entry?.name ?: name
     var also by remember(movieId) { mutableStateOf<List<de.koeven.couchpotato.data.AppEntry>>(emptyList()) }
@@ -194,12 +190,12 @@ fun MovieScreen(
                                     kid -> "▶  Los geht’s!"
                                     else -> "▶  Abspielen"
                                 },
-                                Modifier.focusRequester(playFocus),
+                                Modifier.initialFocus(playFocus),
                             ) { Playback.start(context, listOf(item)) }
-                            ProfilesController.Gate.Checking -> MainAction(if (kid) "Moment …" else "Prüfe Freigabe …", Modifier.focusRequester(playFocus)) {}
+                            ProfilesController.Gate.Checking -> MainAction(if (kid) "Moment …" else "Prüfe Freigabe …", Modifier.initialFocus(playFocus)) {}
                             is ProfilesController.Gate.Blocked ->
-                                if (kid) SideAction("Eltern-PIN eingeben", Modifier.focusRequester(playFocus), icon = de.koeven.couchpotato.R.drawable.ic_lock) { askPin = true }
-                                else PrimaryPill("Gesperrt · ${g.reason}", Modifier.focusRequester(playFocus)) { askPin = true }
+                                if (kid) SideAction("Eltern-PIN eingeben", Modifier.initialFocus(playFocus), icon = de.koeven.couchpotato.R.drawable.ic_lock) { askPin = true }
+                                else PrimaryPill("Gesperrt · ${g.reason}", Modifier.initialFocus(playFocus)) { askPin = true }
                         }
                         if (progress != null && gate == ProfilesController.Gate.Allowed) {
                             SideAction("Von vorne") {
