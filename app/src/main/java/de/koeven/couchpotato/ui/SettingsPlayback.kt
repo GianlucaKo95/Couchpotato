@@ -46,7 +46,7 @@ internal fun PlaybackSection() {
     ) { tunnel = !tunnel; PlaybackOptions.setTunneling(c, tunnel) }
     SettingRow(
         title = "Bildrate anpassen",
-        description = "Fernseher auf 24/25/50 Hz des Inhalts umschalten, nach einigen Sekunden auf einem Sender",
+        description = "Fernseher auf 24/25/50 Hz des Inhalts umschalten – ruckelfreier bei Kameraschwenks. Das Bild ist dabei kurz schwarz; manche Fernseher brauchen lange oder Ton und Bild laufen danach auseinander. Standard: aus",
         value = if (afr) "an" else "aus",
     ) { afr = !afr; FrameRateMatch.setEnabled(c, afr) }
 }

@@ -46,9 +46,17 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
     }
 
     /** From the player's 0.5 s tick (main thread). */
+    private var resyncAt = 0L
+
     fun tick() {
         if (!enabled(a)) return
         if (player.isPlaying) playedMs += 500
+        // after the TV switched its rate, sound and picture can drift apart: a seek to the same
+        // spot lines them up again (only films and episodes – live just plays on)
+        if (resyncAt > 0 && SystemClock.elapsedRealtime() >= resyncAt) {
+            resyncAt = 0
+            if (!player.isCurrentMediaItemLive && player.isCurrentMediaItemSeekable) player.seekTo(player.currentPosition)
+        }
         if (measuredFps == 0f) measuredFps = when {
             streamFps > 0 -> snap(streamFps)
             n >= SAMPLES -> stamps.sorted()[SAMPLES / 2].takeIf { it > 0 }?.let { snap(1_000_000f / it) } ?: 0f
@@ -61,26 +69,29 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
         // right after "Play" when the film stuttered at the start and the rate wasn't known yet
         if (playedMs > LATE_MS && player.isPlaying) return
         applied = measuredFps
-        apply(measuredFps)
+        if (apply(measuredFps)) resyncAt = SystemClock.elapsedRealtime() + RESYNC_MS
     }
 
-    private fun apply(fps: Float) {
-        val display = (if (Build.VERSION.SDK_INT >= 30) a.display else null) ?: @Suppress("DEPRECATION") a.windowManager.defaultDisplay ?: return
+    /** true when the TV is asked to switch. */
+    private fun apply(fps: Float): Boolean {
+        val display = (if (Build.VERSION.SDK_INT >= 30) a.display else null) ?: @Suppress("DEPRECATION") a.windowManager.defaultDisplay ?: return false
         val cur = display.mode
         val best = display.supportedModes
             .filter { it.physicalWidth == cur.physicalWidth && it.physicalHeight == cur.physicalHeight }
             .mapNotNull { m -> score(m.refreshRate, fps)?.let { m to it } }
-            .minByOrNull { it.second }?.first ?: return
-        if (best.modeId == cur.modeId) return
+            .minByOrNull { it.second }?.first ?: return false
+        if (best.modeId == cur.modeId) return false
         val lp = a.window.attributes
         lp.preferredDisplayModeId = best.modeId
         a.window.attributes = lp
+        return true
     }
 
     companion object {
         private const val SAMPLES = 90
         private const val SETTLE_MS = 5_000L
         private const val LATE_MS = 20_000L
+        private const val RESYNC_MS = 3_000L
         private val RATES = floatArrayOf(23.976f, 24f, 25f, 29.97f, 30f, 50f, 59.94f, 60f)
 
         fun snap(fps: Float): Float = RATES.minByOrNull { abs(it - fps) }?.takeIf { abs(it - fps) < 1.5f } ?: 0f
@@ -95,8 +106,8 @@ internal class FrameRateMatch(private val a: Activity, private val player: ExoPl
         }
 
         private const val PREFS = "player"
-        fun enabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("matchFrameRate", true)
-        fun setEnabled(c: Context, on: Boolean) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("matchFrameRate", on).apply()
+        fun enabled(c: Context) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("matchFrameRate2", false)
+        fun setEnabled(c: Context, on: Boolean) = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putBoolean("matchFrameRate2", on).apply()
 
     }
 }
