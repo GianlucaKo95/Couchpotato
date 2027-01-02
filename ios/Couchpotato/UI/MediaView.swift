@@ -370,10 +370,20 @@ struct SeriesDetail: View {
 
                 if let info {
                     if info.seasons.count > 1 {
-                        Picker("Staffel", selection: $season) {
-                            ForEach(info.seasons, id: \.self) { Text("Staffel \($0)").tag($0) }
+                        // seasons as a row of chips, like on the TVs (the small menu was easy to miss)
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 8) {
+                                ForEach(info.seasons, id: \.self) { n in
+                                    Button { season = n } label: {
+                                        Text("Staffel \(n)").font(.subheadline.weight(n == season ? .semibold : .regular))
+                                            .padding(.horizontal, 14).padding(.vertical, 8)
+                                            .foregroundStyle(n == season ? Theme.onAccent : Theme.text)
+                                            .background(n == season ? Theme.accent : Color.white.opacity(0.08), in: Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
                         }
-                        .pickerStyle(.menu)
                     }
                     ForEach(info.episodes.filter { $0.season == season }) { e in episodeRow(e, info) }
                 } else if let error {
