@@ -370,19 +370,21 @@ struct SeriesDetail: View {
 
                 if let info {
                     if info.seasons.count > 1 {
-                        // seasons as a row of chips, like on the TVs (the small menu was easy to miss)
-                        ScrollView(.horizontal, showsIndicators: false) {
-                            HStack(spacing: 8) {
+                        // a clearly visible drop-down with all seasons as a list (works with 11 seasons too)
+                        Menu {
+                            Picker("Staffel", selection: $season) {
                                 ForEach(info.seasons, id: \.self) { n in
-                                    Button { season = n } label: {
-                                        Text("Staffel \(n)").font(.subheadline.weight(n == season ? .semibold : .regular))
-                                            .padding(.horizontal, 14).padding(.vertical, 8)
-                                            .foregroundStyle(n == season ? Theme.onAccent : Theme.text)
-                                            .background(n == season ? Theme.accent : Color.white.opacity(0.08), in: Capsule())
-                                    }
-                                    .buttonStyle(.plain)
+                                    Text("Staffel \(n) · \(info.episodes.filter { $0.season == n }.count) Folgen").tag(n)
                                 }
                             }
+                        } label: {
+                            HStack(spacing: 8) {
+                                Text("Staffel \(season)").font(.headline)
+                                Image(systemName: "chevron.down").font(.subheadline.weight(.semibold))
+                            }
+                            .padding(.horizontal, 16).padding(.vertical, 10)
+                            .foregroundStyle(Theme.text)
+                            .background(Color.white.opacity(0.1), in: Capsule())
                         }
                     }
                     ForEach(info.episodes.filter { $0.season == season }) { e in episodeRow(e, info) }
